@@ -368,3 +368,8 @@ oc process -f https://raw.githubusercontent.com/keycloak/keycloak-quickstarts/re
 | oc create -f -
 
 
+curl -k -u 'Administrator' \
+  -X POST \
+  -H 'X-XSRF-Header: PingFederate' \
+  -F "file=@$HOME/Downloads/pingfederate-data-11-14-2026_AfterPolicyRevision.zip" \
+  "https://pingfederate-admin-route-nakerikantiramu45-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/configArchive/import"
