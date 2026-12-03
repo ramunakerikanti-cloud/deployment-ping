@@ -437,6 +437,8 @@ curl -k -u 'Administrator:2FederateM0re' \
 
 
 
+i
+
 echo "========================================" 
 echo " KeyCloak Setup with Backup Config"
 echo "========================================"
@@ -449,6 +451,7 @@ python3 utilities/update_realm_endpoints.py \
 --pf-engine-url "https://$PF_ENGINE_ROUTE"
 
 
+echo ""Token Fetching ============"
 
 TOKEN=$(curl -sk -X POST \
   "https://$KEYCLOAK_ROUTE/realms/master/protocol/openid-connect/token" \
@@ -459,6 +462,11 @@ TOKEN=$(curl -sk -X POST \
   -d "grant_type=password" | jq -r '.access_token')
 
 
+echo "$TOKEN"
+
+echo "=====Keycloack Realm Creation====="
+
+
 curl -sk -X POST \                                                                  
   "https://$KEYCLOAK_ROUTE/admin/realms" \
   -H "Authorization: Bearer $TOKEN" \
@@ -466,6 +474,8 @@ curl -sk -X POST \
   -d @realm-export-updated.json \                                            
   -w "\nHTTP Status: %{http_code}\n"
 
+
+echo "===============Sample Application Deployment ============="
 
 
 helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
