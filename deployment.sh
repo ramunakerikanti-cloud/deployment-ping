@@ -413,8 +413,8 @@ echo "========================================"
 
 
 
-python3 pingfederate_migrate.py \
-  pingfederate-data-11-14-2026_AfterPolicyRevision.zip $PWD/target.zip \
+python3 utilities/pingfederate_migrate.py \
+  config-store/pingfederate-data-12-02-2026_latest.zip $PWD/pingfederate_archive.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
@@ -432,7 +432,7 @@ echo "========================================"
 curl -k -u 'Administrator:2FederateM0re' \
   -X POST \
   -H 'X-XSRF-Header: PingFederate' \
-  -F "file=@$PWD/target.zip" \
+  -F "file=@$PWD/pingfederate_archive.zip" \
   "https://$PF_ADMIN_ROUTE/pf-admin-api/v1/configArchive/import"
 
 
@@ -442,9 +442,9 @@ echo " KeyCloak Setup with Backup Config"
 echo "========================================"
 
 
-python3 update_realm_endpoints.py
---input "$PWD/realm-export.json"
---output "$PWD/realm-export-updated.json"
+python3 utilities/update_realm_endpoints.py \
+--input "config-store/realm-export_latest.json" \
+--output "$PWD/realm-export-updated.json" \
 --keycloak-url "https://$KEYCLOAK_ROUTE" \
 --pf-engine-url "https://$PF_ENGINE_ROUTE"
 
@@ -463,5 +463,10 @@ curl -sk -X POST \
   "https://$KEYCLOAK_ROUTE/admin/realms" \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d @realm-export.json \                                            
-  -w "\nHTTP Status: %{http_code}\n"                 
+  -d @realm-export-updated.json \                                            
+  -w "\nHTTP Status: %{http_code}\n"
+
+
+
+helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
+  -n $NAMESPACE                 
