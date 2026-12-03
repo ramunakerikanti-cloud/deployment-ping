@@ -1,0 +1,6 @@
+apiVersion: v2
+name: customer-access-portal
+description: React frontend and Express API with Keycloak OIDC authentication for OpenShift
+type: application
+version: 0.1.0
+appVersion: "1.0"

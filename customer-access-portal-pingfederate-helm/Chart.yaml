@@ -1,0 +1,6 @@
+apiVersion: v2
+name: customer-access-portal
+description: React frontend and Express API using PingFederate OIDC with OpenShift Route discovery
+type: application
+version: 0.2.0
+appVersion: "2.0"

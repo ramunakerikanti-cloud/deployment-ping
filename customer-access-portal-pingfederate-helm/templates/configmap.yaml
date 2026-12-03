@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ default (printf "%s-runtime" .Release.Name) .Values.runtimeConfig.configMapName }}
+  labels:
+    {{- include "customer-access-portal.labels" . | nindent 4 }}
+data:
+  runtime-config.js: |
+    window.__APP_CONFIG__ = { OIDC_AUTHORITY: "", OIDC_CLIENT_ID: {{ .Values.pingFederate.clientId | quote }}, OIDC_REDIRECT_URI: "", OIDC_POST_LOGOUT_REDIRECT_URI: "", API_URL: "", OIDC_SCOPE: {{ .Values.pingFederate.scope | quote }} };
+  backend-config.json: |
+    {"oidcAuthority":"","audience":{{ .Values.pingFederate.audience | quote }},"rolesClaim":{{ .Values.pingFederate.rolesClaim | quote }},"corsOrigin":""}

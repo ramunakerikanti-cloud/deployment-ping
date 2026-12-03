@@ -364,12 +364,104 @@ echo "==================================================="
 oc process -f https://raw.githubusercontent.com/keycloak/keycloak-quickstarts/refs/heads/main/openshift/keycloak.yaml \
     -p KC_BOOTSTRAP_ADMIN_USERNAME=admin \
     -p KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
-    -p NAMESPACE=keycloak \
-| oc create -f -
+    -p NAMESPACE=$NAMESPACE \
+| oc apply -f -
 
 
-curl -k -u 'Administrator' \
+
+# --------------------------------------------------
+# CLONE PING CONFIG REPOSITORY
+# --------------------------------------------------
+
+cd "$HOME"
+
+if [ -d "deployment-ping/.git" ]; then
+    echo "Repository already exists. Skipping clone."
+else
+    git clone https://github.com/ramunakerikanti-cloud/deployment-ping
+fi
+
+
+#git clone https://github.com/ramunakerikanti-cloud/deployment-ping.git
+
+CONFIG_DIR="$HOME/deployment-ping"
+
+cd "$CONFIG_DIR"
+echo "$PWD"
+
+
+KEYCLOAK_ROUTE=$(oc get routes -n "$NAMESPACE" \
+  -o jsonpath="{range .items[?(@.spec.to.name=='keycloak')]}{.spec.host}{'\n'}{end}")
+
+
+PF_ADMIN_ROUTE=$(oc get routes -n "$NAMESPACE" \
+  -o jsonpath="{range .items[?(@.spec.to.name=='$RELEASE-pingfederate-admin')]}{.spec.host}{'\n'}{end}")
+
+
+PF_ENGINE_ROUTE=$(oc get routes -n "$NAMESPACE" \
+  -o jsonpath="{range .items[?(@.spec.to.name=='$RELEASE-pingfederate-engine')]}{.spec.host}{'\n'}{end}")
+
+
+echo "$KEYCLOAK_ROUTE"
+echo "$PF_ADMIN_ROUTE"
+echo "$PF_ENGINE_ROUTE"
+
+
+echo "========================================"
+echo " Generate PingFederate Config"
+echo "========================================"
+
+
+
+python3 pingfederate_migrate.py \
+  pingfederate-data-11-14-2026_AfterPolicyRevision.zip $PWD/target.zip \
+  --namespace $NAMESPACE \
+  --engine-host $PF_ENGINE_ROUTE \
+  --admin-host $PF_ADMIN_ROUTE \
+  --keycloak-host $KEYCLOAK_ROUTE \
+  --ldap-service $RELEASE-pingdirectory \
+  --ldap-port 389 \
+  --apply
+
+
+echo "========================================"
+echo " PingFederate Setup with Backup Config"
+echo "========================================"
+
+
+curl -k -u 'Administrator:2FederateM0re' \
   -X POST \
   -H 'X-XSRF-Header: PingFederate' \
-  -F "file=@$HOME/Downloads/pingfederate-data-11-14-2026_AfterPolicyRevision.zip" \
-  "https://pingfederate-admin-route-nakerikantiramu45-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/configArchive/import"
+  -F "file=@$PWD/target.zip" \
+  "https://$PF_ADMIN_ROUTE/pf-admin-api/v1/configArchive/import"
+
+
+
+echo "========================================" 
+echo " KeyCloak Setup with Backup Config"
+echo "========================================"
+
+
+python3 update_realm_endpoints.py
+--input "$PWD/realm-export.json"
+--output "$PWD/realm-export-updated.json"
+--keycloak-url "https://$KEYCLOAK_ROUTE" \
+--pf-engine-url "https://$PF_ENGINE_ROUTE"
+
+
+
+TOKEN=$(curl -sk -X POST \
+  "https://$KEYCLOAK_ROUTE/realms/master/protocol/openid-connect/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "client_id=admin-cli" \
+  -d "username=admin" \
+  -d "password=admin" \
+  -d "grant_type=password" | jq -r '.access_token')
+
+
+curl -sk -X POST \                                                                  
+  "https://$KEYCLOAK_ROUTE/admin/realms" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d @realm-export.json \                                            
+  -w "\nHTTP Status: %{http_code}\n"                 

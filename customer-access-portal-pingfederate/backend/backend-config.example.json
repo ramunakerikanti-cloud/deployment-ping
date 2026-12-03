@@ -1,0 +1,6 @@
+{
+  "oidcAuthority": "https://pingfederate.example.com",
+  "audience": "",
+  "rolesClaim": "roles",
+  "corsOrigin": "http://localhost:5173"
+}

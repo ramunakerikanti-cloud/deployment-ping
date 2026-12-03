@@ -1,0 +1,29 @@
+KEYCLOAK_ROUTE=$(oc get routes -n "$NAMESPACE" \
+  -o jsonpath="{range .items[?(@.spec.to.name=='keycloak')]}{.spec.host}{'\n'}{end}")
+
+echo "$KEYCLOAK_ROUTE"
+
+python3 pingfederate_migrate.py \
+  pingfederate-data-11-14-2026_AfterPolicyRevision.zip target.zip \ 
+  --namespace $NAMESPACE \ 
+  --engine-host $PF_RUN_PF_ENGINE_BASEURL \
+  --admin-host $PF_RUN_PF_ADMIN_BASEURL \
+  --keycloak-host $KEYCLOAK_ROUTE \ 
+  --ldap-service $RELEASE-pingdirectory \          
+  --ldap-port 389 \
+  --apply
+Migrated ZIP: target.zip
+Report: target.report.json
+Namespace: letter4john13-dev
+PF Engine: https://ping-demo-pf-engine-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com
+PF Admin:  https://ping-demo-pf-admin-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com
+Keycloak:  https://keycloak-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com
+LDAP:      ciam-pingdirectory.letter4john13-dev.svc.cluster.local:389
+Entries that will change: 7
+  - config-store/org.sourceid.saml20.domain.mgmt.impl.SslAuthPkCertManager.xml
+  - connections/0/b894d1b145b4413075fcff583baeb1be.xml
+  - connections/0/e970327b2eaad46c9ea13ab0262e0271.xml
+  - connections/0/37da13253f490dbb8d465af8a7a455e8.xml
+  - sourceid-saml2-local-metadata.xml
+  - pingfederate-ldap-ds.xml
+  - oauth-authz-server-settings.xml

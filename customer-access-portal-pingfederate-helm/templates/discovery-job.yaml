@@ -1,0 +1,53 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-route-discovery
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "2"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+  labels:
+    {{- include "customer-access-portal.labels" . | nindent 4 }}
+spec:
+  backoffLimit: {{ .Values.runtimeConfig.discoveryJob.backoffLimit }}
+  activeDeadlineSeconds: {{ add .Values.runtimeConfig.discoveryJob.routeWaitSeconds 120 }}
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ .Release.Name }}-route-discovery
+      containers:
+        - name: discover
+          image: {{ .Values.runtimeConfig.discoveryJob.image | quote }}
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/scripts/discover_routes.py"]
+          env:
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: ROUTE_NAMESPACE
+              value: {{ default .Release.Namespace .Values.pingFederate.namespace | quote }}
+            - name: PF_ROUTE_NAME
+              value: {{ .Values.pingFederate.routeName | quote }}
+            - name: UI_ROUTE_NAME
+              value: {{ .Release.Name | quote }}
+            - name: API_ROUTE_NAME
+              value: {{ printf "%s-api" .Release.Name | quote }}
+            - name: CONFIGMAP_NAME
+              value: {{ default (printf "%s-runtime" .Release.Name) .Values.runtimeConfig.configMapName | quote }}
+            - name: OIDC_CLIENT_ID
+              value: {{ .Values.pingFederate.clientId | quote }}
+            - name: OIDC_SCOPE
+              value: {{ .Values.pingFederate.scope | quote }}
+            - name: OIDC_ROLES_CLAIM
+              value: {{ .Values.pingFederate.rolesClaim | quote }}
+            - name: OIDC_AUDIENCE
+              value: {{ .Values.pingFederate.audience | quote }}
+            - name: ROUTE_WAIT_SECONDS
+              value: {{ .Values.runtimeConfig.discoveryJob.routeWaitSeconds | quote }}
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: {{ .Release.Name }}-route-discovery-script

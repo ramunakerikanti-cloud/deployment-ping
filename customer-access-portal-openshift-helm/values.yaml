@@ -1,0 +1,42 @@
+# Replace these image references with the images you build and push.
+frontend:
+  replicaCount: 1
+  image:
+    repository: docker.io/ramunakeriknati/customer-portal-ui
+    tag: "1.2"
+    pullPolicy: Always
+  service:
+    port: 8080
+  route:
+    enabled: true
+    host: "" # Leave empty for OpenShift to assign a hostname.
+    tls:
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+
+backend:
+  replicaCount: 1
+  image:
+    repository: docker.io/ramunakeriknati/customer-portal-api
+    tag: "1.1"
+    pullPolicy: Always
+  service:
+    port: 4000
+  route:
+    enabled: true
+    host: "" # Leave empty for OpenShift to assign a hostname.
+    tls:
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+
+keycloak:
+  # Must be the externally reachable base URL, not the realm URL.
+  url: "https://keycloak-nakerikantiramu45-dev.apps.rm3.7wse.p1.openshiftapps.com"
+  realm: "pingidentity-ciam"
+  audience: "https://customer-portal-api-nakerikantiramu45-dev.apps.rm3.7wse.p1.openshiftapps.com"
+
+# Exact browser origin of the frontend route. If blank, set it after route creation.
+corsOrigin: "https://customer-portal-nakerikantiramu45-dev.apps.rm3.7wse.p1.openshiftapps.com"
+
+# Optional. Example: [{ name: dockerhub-secret }]
+imagePullSecrets: []

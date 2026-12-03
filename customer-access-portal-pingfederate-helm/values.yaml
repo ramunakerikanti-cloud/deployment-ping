@@ -1,0 +1,44 @@
+frontend:
+  replicaCount: 1
+  image:
+    repository: docker.io/ramunakeriknati/customer-portal-ui
+    tag: "10.3"
+    pullPolicy: Always
+  route:
+    enabled: true
+    host: ""
+    tls:
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+
+backend:
+  replicaCount: 1
+  image:
+    repository: docker.io/ramunakeriknati/customer-portal-api
+    tag: "10.3"
+    pullPolicy: Always
+  route:
+    enabled: true
+    host: ""
+    tls:
+      termination: edge
+      insecureEdgeTerminationPolicy: Redirect
+
+pingFederate:
+  # Name of the OpenShift Route exposing the PF ENGINE, not the Admin Route.
+  routeName: "" # Empty = discover a unique PF Engine Route by its resource name
+  # Same namespace as this Helm release in this implementation.
+  namespace: ""
+  clientId: customer-portal-pf
+  scope: "openid profile email"
+  rolesClaim: roles
+  audience: "customer-portal-api"
+
+runtimeConfig:
+  configMapName: ""
+  discoveryJob:
+    image: python:3.12-slim
+    backoffLimit: 6
+    routeWaitSeconds: 300
+
+imagePullSecrets: []
