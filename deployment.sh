@@ -436,9 +436,6 @@ curl -k -u 'Administrator:2FederateM0re' \
   "https://$PF_ADMIN_ROUTE/pf-admin-api/v1/configArchive/import"
 
 
-
-i
-
 echo "========================================" 
 echo " KeyCloak Setup with Backup Config"
 echo "========================================"
@@ -451,32 +448,102 @@ python3 utilities/update_realm_endpoints.py \
 --pf-engine-url "https://$PF_ENGINE_ROUTE"
 
 
-echo ""Token Fetching ============"
+#echo "Token Fetching ============"
+#TOKEN=$(curl -sk -X POST \
+#  "https://$KEYCLOAK_ROUTE/realms/master/protocol/openid-connect/token" \
+#  -H "Content-Type: application/x-www-form-urlencoded" \
+#  -d "client_id=admin-cli" \
+#  -d "username=admin" \
+#  -d "password=admin" \
+#  -d "grant_type=password" | jq -r '.access_token')
+#
+#
+#echo "$TOKEN"
+#echo "=====Keycloack Realm Creation====="
+#curl -sk -X POST \                                                                  
+#  "https://$KEYCLOAK_ROUTE/admin/realms" \
+#  -H "Authorization: Bearer $TOKEN" \
+#  -H "Content-Type: application/json" \
+#  -d @realm-export-updated.json \                                            
+#  -w "\nHTTP Status: %{http_code}\n"
+#
 
-TOKEN=$(curl -sk -X POST \
-  "https://$KEYCLOAK_ROUTE/realms/master/protocol/openid-connect/token" \
+echo "===== Keycloak Token Fetching ====="
+
+TOKEN_RESPONSE=$(curl -sk \
+  -w "\n%{http_code}" \
+  -X POST \
+  "https://${KEYCLOAK_ROUTE}/realms/master/protocol/openid-connect/token" \
   -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "client_id=admin-cli" \
-  -d "username=admin" \
-  -d "password=admin" \
-  -d "grant_type=password" | jq -r '.access_token')
+  --data-urlencode "client_id=admin-cli" \
+  --data-urlencode "username=admin" \
+  --data-urlencode "password=admin" \
+  --data-urlencode "grant_type=password")
+
+HTTP_CODE=$(echo "$TOKEN_RESPONSE" | tail -n 1)
+TOKEN_BODY=$(echo "$TOKEN_RESPONSE" | sed '$d')
+
+echo "Token endpoint HTTP status: $HTTP_CODE"
+
+if [[ "$HTTP_CODE" != "200" ]]; then
+    echo "ERROR: Keycloak token request failed."
+    echo "$TOKEN_BODY"
+    exit 1
+fi
+
+TOKEN=$(echo "$TOKEN_BODY" | jq -er '.access_token') || {
+    echo "ERROR: Access token missing from Keycloak response."
+    exit 1
+}
+
+if [[ -z "$TOKEN" || "$TOKEN" == "null" ]]; then
+    echo "ERROR: Invalid access token."
+    exit 1
+fi
+
+echo "Keycloak access token acquired successfully."
 
 
-echo "$TOKEN"
+echo "===== Keycloak Realm Creation ====="
 
-echo "=====Keycloack Realm Creation====="
-
-
-curl -sk -X POST \                                                                  
-  "https://$KEYCLOAK_ROUTE/admin/realms" \
-  -H "Authorization: Bearer $TOKEN" \
+REALM_RESPONSE=$(curl -sk \
+  -w "\n%{http_code}" \
+  -X POST \
+  "https://${KEYCLOAK_ROUTE}/admin/realms" \
+  -H "Authorization: Bearer ${TOKEN}" \
   -H "Content-Type: application/json" \
-  -d @realm-export-updated.json \                                            
-  -w "\nHTTP Status: %{http_code}\n"
+  --data-binary @realm-export-updated.json)
+
+REALM_HTTP_CODE=$(echo "$REALM_RESPONSE" | tail -n 1)
+REALM_BODY=$(echo "$REALM_RESPONSE" | sed '$d')
+
+echo "Realm API HTTP status: $REALM_HTTP_CODE"
+echo "Realm API response: $REALM_BODY"
+
+case "$REALM_HTTP_CODE" in
+    201)
+        echo "Realm created successfully."
+        ;;
+    409)
+        echo "WARNING: Realm already exists."
+        ;;
+    *)
+        echo "ERROR: Realm creation failed."
+        exit 1
+        ;;
+esac
+
+
+
+
+
+
+
+
+
+
 
 
 echo "===============Sample Application Deployment ============="
-
-
 helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
   -n $NAMESPACE                 

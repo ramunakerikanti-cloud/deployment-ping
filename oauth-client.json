@@ -1,0 +1,17 @@
+{
+  "clientId": "customer-portal",
+  "name": "Customer Portal",
+  "description": "Customer Portal OIDC Application",
+  "enabled": true,
+  "clientAuth": {
+    "type": "NONE"
+  },
+  "grantTypes": [
+    "AUTHORIZATION_CODE",
+    "REFRESH_TOKEN"
+  ],
+  "redirectUris": [
+    "https://customer-portal.example.com/callback"
+  ],
+  "bypassApprovalPage": true
+}
