@@ -436,6 +436,34 @@ curl -k -u 'Administrator:2FederateM0re' \
   "https://$PF_ADMIN_ROUTE/pf-admin-api/v1/configArchive/import"
 
 
+echo "=============== PingFederate OAuth Client Creation ==============="
+
+
+[[ -f oauth-client.json ]] || { echo "ERROR: oauth-client.json not found"; exit 1; }
+jq -e . oauth-client.json >/dev/null || { echo "ERROR: Invalid JSON"; exit 1; }
+
+HTTP_STATUS=$(curl -sk -u "Administrator:2FederateM0re" \
+  -H "X-XSRF-Header: PingFederate" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json" \
+  --data-binary @customer-portal-pf-client.json \
+  -o /tmp/pf-response.json -w "%{http_code}" \
+  --connect-timeout 10 --max-time 60 \
+  "https://${PF_ADMIN_ROUTE%/}/pf-admin-api/v1/oauth/clients") || {
+    echo "ERROR: PingFederate API request failed"
+    exit 1
+  }
+
+cat /tmp/pf-response.json | jq . 2>/dev/null || cat /tmp/pf-response.json
+
+[[ "$HTTP_STATUS" == "200" || "$HTTP_STATUS" == "201" ]] || {
+    echo "ERROR: OAuth client creation failed (HTTP $HTTP_STATUS)"
+    exit 1
+}
+
+echo "OAuth client created successfully."
+
+
 echo "========================================" 
 echo " KeyCloak Setup with Backup Config"
 echo "========================================"
@@ -468,9 +496,30 @@ python3 utilities/update_realm_endpoints.py \
 #  -w "\nHTTP Status: %{http_code}\n"
 #
 
-echo "===== Keycloak Token Fetching ====="
+echo "=============== Keycloak Health Check ==============="
+
+KEYCLOAK_HEALTH_URL="https://${KEYCLOAK_ROUTE}/realms/master/.well-known/openid-configuration"
+
+for attempt in {1..2}; do
+    if curl -sk --connect-timeout 10 --max-time 20 \
+        -f "$KEYCLOAK_HEALTH_URL" >/dev/null; then
+        echo "Keycloak is healthy."
+        break
+    fi
+
+    if [[ "$attempt" -eq 1 ]]; then
+        echo "Keycloak not ready. Waiting 120 seconds..."
+        sleep 120
+    else
+        echo "ERROR: Keycloak health check failed."
+        exit 1
+    fi
+done
+
+echo "=============== Requesting Keycloak Token ==============="
 
 TOKEN_RESPONSE=$(curl -sk \
+  --connect-timeout 10 --max-time 60 \
   -w "\n%{http_code}" \
   -X POST \
   "https://${KEYCLOAK_ROUTE}/realms/master/protocol/openid-connect/token" \
@@ -478,30 +527,29 @@ TOKEN_RESPONSE=$(curl -sk \
   --data-urlencode "client_id=admin-cli" \
   --data-urlencode "username=admin" \
   --data-urlencode "password=admin" \
-  --data-urlencode "grant_type=password")
+  --data-urlencode "grant_type=password") || {
+      echo "ERROR: Keycloak token request failed."
+      exit 1
+  }
 
-HTTP_CODE=$(echo "$TOKEN_RESPONSE" | tail -n 1)
+HTTP_STATUS=$(echo "$TOKEN_RESPONSE" | tail -n 1)
 TOKEN_BODY=$(echo "$TOKEN_RESPONSE" | sed '$d')
 
-echo "Token endpoint HTTP status: $HTTP_CODE"
-
-if [[ "$HTTP_CODE" != "200" ]]; then
-    echo "ERROR: Keycloak token request failed."
+if [[ "$HTTP_STATUS" != "200" ]]; then
+    echo "ERROR: Token request failed. HTTP $HTTP_STATUS"
     echo "$TOKEN_BODY"
     exit 1
 fi
 
-TOKEN=$(echo "$TOKEN_BODY" | jq -er '.access_token') || {
-    echo "ERROR: Access token missing from Keycloak response."
+TOKEN=$(echo "$TOKEN_BODY" | jq -r '.access_token // empty')
+
+[[ -n "$TOKEN" ]] || {
+    echo "ERROR: Access token is empty."
+    echo "$TOKEN_BODY"
     exit 1
 }
 
-if [[ -z "$TOKEN" || "$TOKEN" == "null" ]]; then
-    echo "ERROR: Invalid access token."
-    exit 1
-fi
-
-echo "Keycloak access token acquired successfully."
+echo "Keycloak access token obtained successfully."
 
 
 echo "===== Keycloak Realm Creation ====="
@@ -532,14 +580,6 @@ case "$REALM_HTTP_CODE" in
         exit 1
         ;;
 esac
-
-
-
-
-
-
-
-
 
 
 
