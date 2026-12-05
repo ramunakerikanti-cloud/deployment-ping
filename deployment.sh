@@ -115,6 +115,7 @@ cat > custom-deployment.yaml <<'EOF'
 global:
   envs:
     PING_IDENTITY_ACCEPT_EULA: "YES"
+    PING_IDENTITY_PASSWORD: "2FederateM0re"
   workload:
     securityContext:
       fsGroup: null
