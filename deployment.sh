@@ -414,7 +414,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-12-02-2026_latest.zip $PWD/pingfederate_archive.zip \
+  config-store/pingfederate-data-12-04-2026.zip $PWD/pingfederate_archive.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
@@ -439,8 +439,8 @@ curl -k -u 'Administrator:2FederateM0re' \
 echo "=============== PingFederate OAuth Client Creation ==============="
 
 
-[[ -f oauth-client.json ]] || { echo "ERROR: oauth-client.json not found"; exit 1; }
-jq -e . oauth-client.json >/dev/null || { echo "ERROR: Invalid JSON"; exit 1; }
+[[ -f customer-portal-pf-client.json ]] || { echo "ERROR: oauth-client.json not found"; exit 1; }
+jq -e . customer-portal-pf-client.json >/dev/null || { echo "ERROR: Invalid JSON"; exit 1; }
 
 HTTP_STATUS=$(curl -sk -u "Administrator:2FederateM0re" \
   -H "X-XSRF-Header: PingFederate" \
@@ -470,7 +470,7 @@ echo "========================================"
 
 
 python3 utilities/update_realm_endpoints.py \
---input "config-store/realm-export_latest.json" \
+--input "config-store/realm-export_latest_Dec_4.json" \
 --output "$PWD/realm-export-updated.json" \
 --keycloak-url "https://$KEYCLOAK_ROUTE" \
 --pf-engine-url "https://$PF_ENGINE_ROUTE"
