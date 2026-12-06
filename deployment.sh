@@ -437,32 +437,32 @@ curl -k -u 'Administrator:2FederateM0re' \
   "https://$PF_ADMIN_ROUTE/pf-admin-api/v1/configArchive/import"
 
 
-echo "=============== PingFederate OAuth Client Creation ==============="
-
-
-[[ -f customer-portal-pf-client.json ]] || { echo "ERROR: oauth-client.json not found"; exit 1; }
-jq -e . customer-portal-pf-client.json >/dev/null || { echo "ERROR: Invalid JSON"; exit 1; }
-
-HTTP_STATUS=$(curl -sk -u "Administrator:2FederateM0re" \
-  -H "X-XSRF-Header: PingFederate" \
-  -H "Content-Type: application/json" \
-  -H "Accept: application/json" \
-  --data-binary @customer-portal-pf-client.json \
-  -o /tmp/pf-response.json -w "%{http_code}" \
-  --connect-timeout 10 --max-time 60 \
-  "https://${PF_ADMIN_ROUTE%/}/pf-admin-api/v1/oauth/clients") || {
-    echo "ERROR: PingFederate API request failed"
-    exit 1
-  }
-
-cat /tmp/pf-response.json | jq . 2>/dev/null || cat /tmp/pf-response.json
-
-[[ "$HTTP_STATUS" == "200" || "$HTTP_STATUS" == "201" ]] || {
-    echo "ERROR: OAuth client creation failed (HTTP $HTTP_STATUS)"
-    exit 1
-}
-
-echo "OAuth client created successfully."
+#echo "=============== PingFederate OAuth Client Creation ==============="
+#
+#
+#[[ -f customer-portal-pf-client.json ]] || { echo "ERROR: oauth-client.json not found"; exit 1; }
+#jq -e . customer-portal-pf-client.json >/dev/null || { echo "ERROR: Invalid JSON"; exit 1; }
+#
+#HTTP_STATUS=$(curl -sk -u "Administrator:2FederateM0re" \
+#  -H "X-XSRF-Header: PingFederate" \
+#  -H "Content-Type: application/json" \
+#  -H "Accept: application/json" \
+#  --data-binary @customer-portal-pf-client.json \
+#  -o /tmp/pf-response.json -w "%{http_code}" \
+#  --connect-timeout 10 --max-time 60 \
+#  "https://${PF_ADMIN_ROUTE%/}/pf-admin-api/v1/oauth/clients") || {
+#    echo "ERROR: PingFederate API request failed"
+#    exit 1
+#  }
+#
+#cat /tmp/pf-response.json | jq . 2>/dev/null || cat /tmp/pf-response.json
+#
+#[[ "$HTTP_STATUS" == "200" || "$HTTP_STATUS" == "201" ]] || {
+#    echo "ERROR: OAuth client creation failed (HTTP $HTTP_STATUS)"
+#    exit 1
+#}
+#
+#echo "OAuth client created successfully."
 
 
 echo "========================================" 
@@ -496,6 +496,17 @@ python3 utilities/update_realm_endpoints.py \
 #  -d @realm-export-updated.json \                                            
 #  -w "\nHTTP Status: %{http_code}\n"
 #
+
+echo "=============== Keycloak Theme update ==============="
+
+KEYCLOAK_IMAGE="docker.io/ramunakeriknati/keycloak:v1"                              
+oc set image dc/keycloak \
+  keycloak="$KEYCLOAK_IMAGE" \
+  -n "$NAMESPACE"
+
+oc rollout status deployment/keycloak -n "$NAMESPACE"
+
+
 
 echo "=============== Keycloak Health Check ==============="
 
@@ -583,8 +594,28 @@ case "$REALM_HTTP_CODE" in
 esac
 
 
+echo "==================Keycloak User Creation======================"
+
+curl -sk -X POST "https://$KEYCLOAK_ROUTE/admin/realms/pingidentity-realm/partialImport" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @users.json | jq .
 
 
-echo "===============Sample Application Deployment ============="
+
+echo "===============Sample Application Deployment Started ============="
 helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
-  -n $NAMESPACE                 
+  -n $NAMESPACE
+
+
+oc set env deployment/customer-portal-api \
+  -n "$NAMESPACE" \
+  NODE_TLS_REJECT_UNAUTHORIZED=0
+
+oc rollout restart deployment/customer-portal-api \
+  -n "$NAMESPACE"
+
+oc rollout status deployment/customer-portal-api \
+  -n "$NAMESPACE" \
+  --timeout=180s
+
+
+echo "=======================Sample Application Deployment Completed ====="
+

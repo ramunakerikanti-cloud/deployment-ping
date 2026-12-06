@@ -1,0 +1,37 @@
+
+{
+  "ifResourceExists": "SKIP",
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Customer",
+      "email": "alice@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["CUSTOMER"]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "firstName": "Bob",
+      "lastName": "Support",
+      "email": "bob@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["SUPPORT_AGENT"]
+    }
+  ]
+}
+
