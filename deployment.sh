@@ -504,7 +504,7 @@ oc set image dc/keycloak \
   keycloak="$KEYCLOAK_IMAGE" \
   -n "$NAMESPACE"
 
-oc rollout status deployment/keycloak -n "$NAMESPACE"
+oc rollout status dc/keycloak -n "$NAMESPACE"
 
 
 
@@ -596,7 +596,7 @@ esac
 
 echo "==================Keycloak User Creation======================"
 
-curl -sk -X POST "https://$KEYCLOAK_ROUTE/admin/realms/pingidentity-realm/partialImport" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @users.json | jq .
+curl -sk -X POST "https://$KEYCLOAK_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @users.json | jq .
 
 
 
