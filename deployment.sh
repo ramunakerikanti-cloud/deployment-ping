@@ -415,7 +415,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-12-06-2026.zip $PWD/pingfederate_archive.zip \
+  config-store/pingfederate-data-latest.zip $PWD/pingfederate_archive.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
@@ -471,8 +471,8 @@ echo "========================================"
 
 
 python3 utilities/update_realm_endpoints.py \
---input "config-store/realm-export_verified.json" \
---output "$PWD/realm-export-updated.json" \
+--input "config-store/realm-export_verified_theme-12-9-26.json" \
+--output "$PWD/realm-export-target.json" \
 --keycloak-url "https://$KEYCLOAK_ROUTE" \
 --pf-engine-url "https://$PF_ENGINE_ROUTE"
 
@@ -598,6 +598,19 @@ echo "==================Keycloak User Creation======================"
 
 curl -sk -X POST "https://$KEYCLOAK_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @users.json | jq .
 
+
+
+echo "====================Change keycloak Admin theme=============="
+curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "realm": "master",
+    "adminTheme": "custom-theme",
+    "loginTheme": "custom-theme",
+    "accountTheme": "custom-theme",
+    "emailTheme": "keycloak"
+  }'
 
 
 echo "===============Sample Application Deployment Started ============="
