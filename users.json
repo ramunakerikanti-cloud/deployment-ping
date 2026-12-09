@@ -31,6 +31,36 @@
         }
       ],
       "realmRoles": ["SUPPORT_AGENT"]
+    },
+    {
+      "username": "charlie",
+      "enabled": true,
+      "firstName": charlie",
+      "lastName": "manager",
+      "email": "charlie@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["BUSINESS_MANAGER"]
+    },
+    {
+      "username": "mark",
+      "enabled": true,
+      "firstName": "mark",
+      "lastName": "Admin",
+      "email": "mark@example.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["APPLICATION_ADMIN"]
     }
   ]
 }

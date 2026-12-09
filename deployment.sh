@@ -415,7 +415,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-latest.zip $PWD/pingfederate_archive.zip \
+  config-store/pingfederate-data-12-09-26-latest.zip $PWD/pingfederate_archive.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
@@ -471,7 +471,7 @@ echo "========================================"
 
 
 python3 utilities/update_realm_endpoints.py \
---input "config-store/realm-export_verified_theme-12-9-26.json" \
+--input "config-store/realm-export_verified-latest.json" \
 --output "$PWD/realm-export-target.json" \
 --keycloak-url "https://$KEYCLOAK_ROUTE" \
 --pf-engine-url "https://$PF_ENGINE_ROUTE"
