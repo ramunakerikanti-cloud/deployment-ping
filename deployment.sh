@@ -415,7 +415,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-12-09-26-latest.zip $PWD/pingfederate_archive.zip \
+  config-store/pingfederate-data-12-09-2026-latest.zip $PWD/pingfederate_archive.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
