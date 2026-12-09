@@ -572,7 +572,7 @@ REALM_RESPONSE=$(curl -sk \
   "https://${KEYCLOAK_ROUTE}/admin/realms" \
   -H "Authorization: Bearer ${TOKEN}" \
   -H "Content-Type: application/json" \
-  --data-binary @realm-export-updated.json)
+  --data-binary @realm-export-target.json)
 
 REALM_HTTP_CODE=$(echo "$REALM_RESPONSE" | tail -n 1)
 REALM_BODY=$(echo "$REALM_RESPONSE" | sed '$d')
