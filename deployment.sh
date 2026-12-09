@@ -471,7 +471,7 @@ echo "========================================"
 
 
 python3 utilities/update_realm_endpoints.py \
---input "config-store/realm-export_verified-latest.json" \
+--input "config-store/realm-export_verified_latest.json" \
 --output "$PWD/realm-export-target.json" \
 --keycloak-url "https://$KEYCLOAK_ROUTE" \
 --pf-engine-url "https://$PF_ENGINE_ROUTE"
