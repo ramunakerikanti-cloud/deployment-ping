@@ -35,7 +35,7 @@
     {
       "username": "charlie",
       "enabled": true,
-      "firstName": charlie",
+      "firstName": "charlie",
       "lastName": "manager",
       "email": "charlie@example.com",
       "credentials": [
