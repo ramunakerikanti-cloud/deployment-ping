@@ -409,7 +409,7 @@ echo "$PF_ENGINE_ROUTE"
 
 echo "===============Sample Application Deployment Started ============="
 helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
-  -n $NAMESPACE
+  -n $NAMESPACE --force
 
 
 oc set env deployment/customer-portal-api \
