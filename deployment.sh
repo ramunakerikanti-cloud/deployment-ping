@@ -490,7 +490,7 @@ echo " KeyCloak Setup with Backup Config"
 echo "========================================"
 
 
-python3 utilities/migrate_realm.py \
+python3 utilities/migrate_realm_openshift.py \
   --input config-store/realm-export_verified_latest.json \
   --output config-store/realm-config.json
 

@@ -806,12 +806,12 @@
       "clientAuthenticatorType": "client-secret",
       "redirectUris": [
         "http://localhost:5173/*",
-        "https://customer-portal-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com/*"
+        "https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/*"
       ],
       "webOrigins": [
         "http://192.168.64.1:5173",
         "http://localhost:5173",
-        "https://customer-portal-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com"
+        "https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
       ],
       "notBefore": 0,
       "bearerOnly": false,
@@ -825,7 +825,7 @@
       "protocol": "openid-connect",
       "attributes": {
         "oauth2.jwt.authorization.grant.enabled": "false",
-        "post.logout.redirect.uris": "http://localhost:5173/*##https://customer-portal-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com/*##",
+        "post.logout.redirect.uris": "http://localhost:5173/*##https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/*##",
         "frontchannel.logout.session.required": "true",
         "oauth2.device.authorization.grant.enabled": "false",
         "use.jwks.url": "false",
@@ -918,7 +918,7 @@
       "clientAuthenticatorType": "client-secret",
       "secret": "**********",
       "redirectUris": [
-        "https://rabbit-ciam-pf-engine-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com/sp/eyJpc3MiOiJodHRwczpcL1wva2V5Y2xvYWstbGV0dGVyNGpvaG4xMy1kZXYuYXBwcy5ybTIudGhwbS5wMS5vcGVuc2hpZnRhcHBzLmNvbVwvcmVhbG1zXC9waW5naWRlbnRpdHktY2lhbSJ9/cb.openid"
+        "https://red-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/sp/eyJpc3MiOiJodHRwczpcL1wva2V5Y2xvYWstcmFtdW5ha2VyaWthbnRpLWNsb3UtZGV2LmFwcHMucm0zLjd3c2UucDEub3BlbnNoaWZ0YXBwcy5jb21cL3JlYWxtc1wvcGluZ2lkZW50aXR5LWNpYW0ifQ/cb.openid"
       ],
       "webOrigins": [],
       "notBefore": 0,
