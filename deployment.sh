@@ -408,8 +408,12 @@ echo "$PF_ADMIN_ROUTE"
 echo "$PF_ENGINE_ROUTE"
 
 echo "===============Sample Application Deployment Started ============="
+oc get configmap customer-portal-runtime -n "$NAMESPACE" >/dev/null 2>&1 && \
+oc delete configmap customer-portal-runtime -n "$NAMESPACE" || \
+echo "ConfigMap not found. Skipping deletion."
+
 helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
-  -n $NAMESPACE --force
+  -n $NAMESPACE
 
 
 oc set env deployment/customer-portal-api \
@@ -492,7 +496,7 @@ echo "========================================"
 
 python3 utilities/migrate_realm_openshift.py \
   --input config-store/realm-export_verified_latest.json \
-  --output config-store/realm-config.json
+  --output realm-config.json
 
 #python3 utilities/update_realm_endpoints.py \
 #--input "config-store/realm-export_verified_latest.json" \
