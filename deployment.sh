@@ -470,12 +470,10 @@ echo " KeyCloak Setup with Backup Config"
 echo "========================================"
 
 
-python3 utilities/update_realm_endpoints.py \
+python3 utilities/migrate_realm.py \
   --input config-store/realm-export_verified_latest.json \
   --output config-store/realm-config.json \
-  --namespace $NAMESPACE \
-  --helm-release $RELEASE \
-  --keycloak-url "https://$KEYCLOAK_ROUTE"
+  --namespace $NAMESPACE
 
 #python3 utilities/update_realm_endpoints.py \
 #--input "config-store/realm-export_verified_latest.json" \
