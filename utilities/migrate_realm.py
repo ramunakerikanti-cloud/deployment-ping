@@ -1,19 +1,11 @@
 #!/usr/bin/env python3
+"""Migrate Keycloak realm endpoints from values embedded in the input JSON
+into routes discovered from the currently selected OpenShift project.
+
+No namespace, cluster domain, route hostname, route name, or realm is
+hardcoded. Source endpoints are read from the input realm; destination
+endpoints are read from the active `oc` context.
 """
-Migrate Keycloak realm JSON endpoints from a source OpenShift environment
-to a configured target environment.
-
-Example:
-  python3 migrate_realm.py \
-    --input config-store/realm-export_latest.json \
-    --output config-store/realm-dev.json \
-    --namespace ramunakerikanti-clou-dev
-
-The --namespace argument is the SOURCE namespace used for informational
-OpenShift route discovery. Target namespace, domain and route names are
-configured below and are not inferred from the source cluster.
-"""
-
 import argparse
 import base64
 import json
@@ -23,446 +15,281 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
-
-# ---------------------------------------------------------------------------
-# TARGET ENVIRONMENT CONFIGURATION
-# Update these values when the destination environment changes.
-# ---------------------------------------------------------------------------
-
-TARGET_NAMESPACE = "letter4john13-dev"
-TARGET_OPENSHIFT_SERVER = "apps.rm2.thpm.p1.openshiftapps.com"
-TARGET_REALM = "pingidentity-ciam"
-
-TARGET_ROUTE_NAMES = {
-    "keycloak": "keycloak-letter4john13-dev",
-    "pingfederate_engine": "rabbit-ciam-pf-engine-letter4john13-dev",
-    "pingfederate_admin": "ciam-auth-pf-admin-letter4john13-dev",
-    "customer_portal": "customer-portal-letter4john13-dev",
-}
-
-TARGET_URLS = {
-    component: f"https://{route}.{TARGET_OPENSHIFT_SERVER}"
-    for component, route in TARGET_ROUTE_NAMES.items()
+URL_RE = re.compile(r"https?://[^\s\"'<>]+", re.I)
+CALLBACK_RE = re.compile(r"/sp/([^/]+)/cb\.openid")
+COMPONENTS = ("keycloak", "pingfederate_engine", "pingfederate_admin", "customer_portal")
+LABELS = {
+    "keycloak": "Keycloak",
+    "pingfederate_engine": "PingFederate Engine",
+    "pingfederate_admin": "PingFederate Admin",
+    "customer_portal": "Customer Portal",
 }
 
 
-# ---------------------------------------------------------------------------
-# URL and JSON helpers
-# ---------------------------------------------------------------------------
-
-URL_PATTERN = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
-CALLBACK_PATTERN = re.compile(r"/sp/([^/]+)/cb\.openid")
-
-
-def clean_url(value):
-    """Remove punctuation accidentally captured after a URL."""
-    return value.rstrip(".,;)]}")
-
-
-def extract_origin(url):
-    """Return scheme + host only; paths and wildcard suffixes are not origins."""
-    parsed = urlparse(clean_url(url.strip()))
-    if not parsed.scheme or not parsed.netloc:
-        return None
-    return f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
-
-
-def extract_urls_from_string(value):
-    return [clean_url(m.group(0)) for m in URL_PATTERN.finditer(value)]
+def run_oc(args):
+    p = subprocess.run(["oc", *args], text=True, capture_output=True, timeout=30)
+    if p.returncode:
+        raise RuntimeError(f"oc {' '.join(args)} failed: {(p.stderr or p.stdout).strip()}")
+    return p.stdout
 
 
 def walk_strings(obj):
-    """Yield every string value recursively from a JSON object."""
     if isinstance(obj, dict):
-        for value in obj.values():
-            yield from walk_strings(value)
+        for v in obj.values():
+            yield from walk_strings(v)
     elif isinstance(obj, list):
-        for value in obj:
-            yield from walk_strings(value)
+        for v in obj:
+            yield from walk_strings(v)
     elif isinstance(obj, str):
         yield obj
 
 
-def walk_dicts(obj):
-    if isinstance(obj, dict):
-        yield obj
-        for value in obj.values():
-            yield from walk_dicts(value)
-    elif isinstance(obj, list):
-        for value in obj:
-            yield from walk_dicts(value)
+def clean_url(s):
+    return s.rstrip(".,;)]}")
 
 
-def decode_callback_issuer(callback_url):
-    match = CALLBACK_PATTERN.search(callback_url)
-    if not match:
+def origin(url):
+    p = urlparse(clean_url(url.strip()))
+    return f"{p.scheme}://{p.netloc}" if p.scheme and p.netloc else None
+
+
+def decode_issuer(callback):
+    m = CALLBACK_RE.search(callback)
+    if not m:
         return None
-
-    encoded = match.group(1)
+    token = m.group(1)
     try:
-        encoded += "=" * (-len(encoded) % 4)
-        decoded = base64.urlsafe_b64decode(encoded.encode("ascii")).decode("utf-8")
-        payload = json.loads(decoded)
+        token += "=" * (-len(token) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(token).decode("utf-8"))
         return payload.get("iss")
-    except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
+    except Exception:
         return None
 
 
-def encode_keycloak_issuer(issuer):
-    """
-    PF callback payload uses compact JSON and URL-safe Base64 without padding.
-    Escaping slashes preserves the callback representation used by this setup.
-    """
-    payload = json.dumps({"iss": issuer}, separators=(",", ":"))
-    payload = payload.replace("/", r"\/")
-    return base64.urlsafe_b64encode(payload.encode("utf-8")).decode("ascii").rstrip("=")
+def encode_issuer(issuer):
+    raw = json.dumps({"iss": issuer}, separators=(",", ":")).replace("/", r"\/")
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
 
 
-def make_identity_broker_callback():
-    issuer = f"{TARGET_URLS['keycloak']}/realms/{TARGET_REALM}"
-    encoded_issuer = encode_keycloak_issuer(issuer)
-    return f"{TARGET_URLS['pingfederate_engine']}/sp/{encoded_issuer}/cb.openid"
+def classify_host(host, path=""):
+    h = (host or "").lower()
+    p = (path or "").lower()
+    if "keycloak" in h or "/realms/" in p:
+        return "keycloak"
+    if "pf-admin" in h or "pingfederate-admin" in h or ("pfadmin" in h):
+        return "pingfederate_admin"
+    if "pf-engine" in h or "pingfederate-engine" in h or "pingfederate" in h:
+        return "pingfederate_engine"
+    if "customer-portal" in h or "customerportal" in h:
+        return "customer_portal"
+    return None
 
 
-# ---------------------------------------------------------------------------
-# Source discovery
-# ---------------------------------------------------------------------------
-
-def discover_source_openshift_domain(namespace):
-    """
-    Informational only. This must not block JSON migration if the source
-    namespace has no routes or the current oc identity lacks permission.
-    """
-    try:
-        result = subprocess.run(
-            ["oc", "get", "routes", "-n", namespace, "-o", "json"],
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=20,
-        )
-        route_data = json.loads(result.stdout)
-        domains = set()
-
-        for item in route_data.get("items", []):
-            host = item.get("spec", {}).get("host", "")
-            if "." in host:
-                domains.add(host.split(".", 1)[1])
-
-        return sorted(domains)
-    except Exception as exc:
-        print(f"WARNING: Could not discover source route domain using oc: {exc}")
-        print("         Continuing; source endpoint discovery will use the JSON file.")
-        return []
-
-
-def classify_source_endpoints(realm_data):
-    """
-    Discover source endpoint origins from realm JSON values and encoded
-    PF callback issuers. Wildcard paths are normalized to their origin.
-    """
-    found = {
-        "keycloak": set(),
-        "pingfederate_engine": set(),
-        "customer_portal": set(),
-        "pingfederate_admin": set(),
-    }
-
-    for value in walk_strings(realm_data):
-        for url in extract_urls_from_string(value):
-            origin = extract_origin(url)
-            if not origin:
+def discover_source(realm):
+    found = {k: set() for k in COMPONENTS}
+    hosts = set()
+    for value in walk_strings(realm):
+        for match in URL_RE.finditer(value):
+            url = clean_url(match.group(0))
+            p = urlparse(url)
+            o = origin(url)
+            if not o:
                 continue
-
-            host = urlparse(origin).hostname or ""
-            path = urlparse(url).path.lower()
-
-            if host.startswith("customer-portal-"):
-                found["customer_portal"].add(origin)
-
-            if host.startswith("keycloak-") and "/realms/" in path:
-                found["keycloak"].add(origin)
-
-            if "pf-engine" in host or "pingfederate-engine" in host:
-                found["pingfederate_engine"].add(origin)
-
-            if "pf-admin" in host or "pingfederate-admin" in host:
-                found["pingfederate_admin"].add(origin)
-
-            # A Keycloak issuer can be encoded inside the PF callback path.
-            issuer = decode_callback_issuer(url)
+            hosts.add(p.hostname or "")
+            kind = classify_host(p.hostname, p.path)
+            if kind:
+                found[kind].add(o)
+            issuer = decode_issuer(url)
             if issuer:
-                issuer_origin = extract_origin(issuer)
-                if issuer_origin:
-                    found["keycloak"].add(issuer_origin)
-
-    # Also inspect callback URLs that may not have been captured as complete
-    # URLs by the regular expression (e.g. callback values embedded in JSON).
-    for value in walk_strings(realm_data):
+                io = origin(issuer)
+                ip = urlparse(issuer)
+                if io:
+                    found["keycloak"].add(io)
+                    hosts.add(ip.hostname or "")
+        # Callback values can be embedded in strings not fully matched by URL_RE.
         if "/sp/" in value and "cb.openid" in value:
-            issuer = decode_callback_issuer(value)
-            if issuer:
-                issuer_origin = extract_origin(issuer)
-                if issuer_origin:
-                    found["keycloak"].add(issuer_origin)
+            issuer = decode_issuer(value)
+            if issuer and origin(issuer):
+                found["keycloak"].add(origin(issuer))
+                hosts.add(urlparse(issuer).hostname or "")
 
-    return {key: sorted(values) for key, values in found.items()}
-
-
-# ---------------------------------------------------------------------------
-# Replacements
-# ---------------------------------------------------------------------------
-
-def replace_origins_in_string(value, origin_mapping):
-    """
-    Replace only origins, preserving any path, query, wildcard suffix or
-    Keycloak realm path that follows the hostname.
-    """
-    result = value
-
-    # Longest first prevents a shorter origin from interfering with another.
-    for old_origin in sorted(origin_mapping, key=len, reverse=True):
-        new_origin = origin_mapping[old_origin]
-        result = result.replace(old_origin, new_origin)
-
-    return result
+    domains = sorted({h.split(".", 1)[1] for h in hosts if "." in h})
+    # Infer source namespace from common route-host suffix after known route prefixes.
+    suffixes = []
+    prefixes = ("keycloak-", "customer-portal-", "pingfederate-engine-", "pingfederate-admin-", "ciam-auth-pf-engine-", "ciam-auth-pf-admin-")
+    for h in hosts:
+        first = h.split(".", 1)[0]
+        for prefix in prefixes:
+            if first.startswith(prefix) and len(first) > len(prefix):
+                suffixes.append(first[len(prefix):])
+                break
+    source_ns = None
+    if suffixes:
+        # Most common suffix; avoids assuming all components share an identical route prefix.
+        source_ns = max(set(suffixes), key=suffixes.count)
+    return {k: sorted(v) for k, v in found.items()}, source_ns, domains
 
 
-def replace_recursively(obj, origin_mapping):
+def discover_target():
+    namespace = run_oc(["project", "-q"]).strip()
+    if not namespace:
+        raise RuntimeError("Could not determine active OpenShift project (`oc project -q`).")
+    data = json.loads(run_oc(["get", "routes", "-n", namespace, "-o", "json"]))
+    routes = data.get("items", [])
+    found = {k: [] for k in COMPONENTS}
+    for route in routes:
+        spec = route.get("spec", {})
+        host = spec.get("host")
+        if not host:
+            continue
+        name = route.get("metadata", {}).get("name", "")
+        labels = route.get("metadata", {}).get("labels", {}) or {}
+        annotations = route.get("metadata", {}).get("annotations", {}) or {}
+        haystack = " ".join([name, host, *[str(x) for x in labels.values()], *[str(x) for x in annotations.values()]]).lower()
+        kind = classify_host(haystack, "")
+        if kind:
+            found[kind].append((f"https://{host}", name, host))
+    targets = {}
+    for kind, matches in found.items():
+        # Prefer exact component identifiers; otherwise accept a unique matching route.
+        if len(matches) == 1:
+            targets[kind] = matches[0][0]
+        elif len(matches) > 1:
+            exact_tokens = {
+                "keycloak": ("keycloak",),
+                "pingfederate_engine": ("pf-engine", "pingfederate-engine"),
+                "pingfederate_admin": ("pf-admin", "pingfederate-admin"),
+                "customer_portal": ("customer-portal",),
+            }[kind]
+            preferred = [m for m in matches if any(t in m[1].lower() for t in exact_tokens)]
+            if len(preferred) == 1:
+                targets[kind] = preferred[0][0]
+            else:
+                detail = ", ".join(f"{n} ({h})" for _, n, h in matches)
+                raise RuntimeError(f"Multiple destination routes match {LABELS[kind]}: {detail}. Route selection is ambiguous.")
+    if "keycloak" not in targets:
+        raise RuntimeError("Destination Keycloak route was not found in the active project. Check `oc get routes` and route naming/labels.")
+    if "pingfederate_engine" not in targets:
+        raise RuntimeError("Destination PingFederate Engine route was not found in the active project. Admin route is not a substitute.")
+    domains = sorted({u.split("//", 1)[1].split("/", 1)[0].split(".", 1)[1] for u in targets.values() if "." in u.split("//", 1)[1]})
+    try:
+        api_server = run_oc(["whoami", "--show-server"]).strip()
+    except Exception:
+        api_server = "Unavailable"
+    return namespace, api_server, domains, targets, found
+
+
+def replace_origins(obj, mapping):
     if isinstance(obj, dict):
-        return {
-            key: replace_recursively(value, origin_mapping)
-            for key, value in obj.items()
-        }
+        return {k: replace_origins(v, mapping) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [replace_recursively(value, origin_mapping) for value in obj]
+        return [replace_origins(v, mapping) for v in obj]
     if isinstance(obj, str):
-        return replace_origins_in_string(obj, origin_mapping)
+        out = obj
+        for old in sorted(mapping, key=len, reverse=True):
+            out = out.replace(old, mapping[old])
+        return out
     return obj
 
 
-def find_identity_broker_client(realm_data):
-    clients = realm_data.get("clients", [])
-    matches = [
-        client for client in clients
-        if isinstance(client, dict) and client.get("clientId") == "identity-broker"
-    ]
-
+def find_broker(realm):
+    matches = [c for c in realm.get("clients", []) if isinstance(c, dict) and c.get("clientId") == "identity-broker"]
     if len(matches) != 1:
-        raise RuntimeError(
-            "Expected exactly one client with clientId='identity-broker'; "
-            f"found {len(matches)}."
-        )
-
+        raise RuntimeError(f"Expected exactly one identity-broker client; found {len(matches)}.")
     return matches[0]
 
 
-def update_identity_broker_callback(realm_data):
-    client = find_identity_broker_client(realm_data)
-    redirect_uris = client.setdefault("redirectUris", [])
+def main():
+    ap = argparse.ArgumentParser(description="Migrate realm endpoints from input-file source to active OpenShift target context.")
+    ap.add_argument("--input", required=True)
+    ap.add_argument("--output", required=True)
+    args = ap.parse_args()
+    src = Path(args.input)
+    dst = Path(args.output)
+    if not src.is_file():
+        raise RuntimeError(f"Input file not found: {src}")
+    if src.resolve() == dst.resolve():
+        raise RuntimeError("Input and output paths must be different.")
+    with src.open(encoding="utf-8") as f:
+        realm = json.load(f)
+    realm_name = realm.get("realm")
+    if not isinstance(realm_name, str) or not realm_name:
+        raise RuntimeError("Input JSON does not contain a valid top-level 'realm' value.")
 
-    if not isinstance(redirect_uris, list):
-        raise RuntimeError("identity-broker.redirectUris is not a JSON array.")
+    source, source_ns, source_domains = discover_source(realm)
+    target_ns, target_api_server, target_domains, targets, route_inventory = discover_target()
 
-    new_callback = make_identity_broker_callback()
+    print("\nSOURCE / TARGET ENVIRONMENT\n" + "=" * 64)
+    print("Source namespace : Not stored as a namespace field in Keycloak realm JSON")
+    if source_ns:
+        print(f"Source route suffix: {source_ns} (derived from old route hostnames; not asserted as namespace)")
+    print(f"Source domain(s) : {', '.join(source_domains) or 'Not found in input JSON'}")
+    print(f"Target namespace : {target_ns} (active oc project)")
+    print(f"Target API server : {target_api_server}")
+    print(f"Target domain(s) : {', '.join(target_domains) or 'Not derivable from discovered routes'}")
+    print(f"Realm            : {realm_name} (from input JSON)")
 
-    # Remove only PF callback URLs; preserve unrelated redirect URIs.
-    preserved = [
-        uri for uri in redirect_uris
-        if not (isinstance(uri, str) and "/sp/" in uri and "cb.openid" in uri)
-    ]
+    print("\nDESTINATION ROUTES DISCOVERED FROM ACTIVE CONTEXT\n" + "=" * 64)
+    for kind in COMPONENTS:
+        print(f"{LABELS[kind]:22}: {targets.get(kind, 'Not found (optional unless source value exists)')}")
 
-    if new_callback not in preserved:
-        preserved.append(new_callback)
+    mapping = {}
+    for kind in COMPONENTS:
+        old_values = source[kind]
+        if old_values and kind not in targets:
+            raise RuntimeError(f"Source {LABELS[kind]} endpoint(s) exist in input JSON, but no matching destination route was found in active project '{target_ns}'.")
+        for old in old_values:
+            mapping[old] = targets[kind]
 
-    client["redirectUris"] = preserved
-    return new_callback
+    print("\nSOURCE TO TARGET MAPPING\n" + "=" * 64)
+    if not mapping:
+        raise RuntimeError("No source endpoint origins were identified in the input JSON; refusing to write an unchanged realm.")
+    for old, new in sorted(mapping.items()):
+        print(f"OLD: {old}\nNEW: {new}\n")
 
+    migrated = replace_origins(realm, mapping)
+    broker = find_broker(migrated)
+    callback = f"{targets['pingfederate_engine']}/sp/{encode_issuer(targets['keycloak'] + '/realms/' + realm_name)}/cb.openid"
+    redirects = broker.setdefault("redirectUris", [])
+    if not isinstance(redirects, list):
+        raise RuntimeError("identity-broker.redirectUris must be a JSON array.")
+    redirects = [u for u in redirects if not (isinstance(u, str) and "/sp/" in u and "cb.openid" in u)]
+    if callback not in redirects:
+        redirects.append(callback)
+    broker["redirectUris"] = redirects
 
-def deduplicate_client_uri_lists(realm_data):
-    """Deduplicate redirectUris and webOrigins without changing their order."""
-    for client in realm_data.get("clients", []):
+    # Preserve paths and wildcard suffixes; collapse duplicate redirect/web-origin entries.
+    for client in migrated.get("clients", []):
         if not isinstance(client, dict):
             continue
-
         for field in ("redirectUris", "webOrigins"):
-            values = client.get(field)
-            if isinstance(values, list):
-                seen = set()
-                deduped = []
-                for value in values:
-                    marker = value if isinstance(value, str) else json.dumps(value, sort_keys=True)
-                    if marker not in seen:
-                        seen.add(marker)
-                        deduped.append(value)
-                client[field] = deduped
+            vals = client.get(field)
+            if isinstance(vals, list):
+                seen, unique = set(), []
+                for value in vals:
+                    key = value if isinstance(value, str) else json.dumps(value, sort_keys=True)
+                    if key not in seen:
+                        seen.add(key)
+                        unique.append(value)
+                client[field] = unique
 
-
-# ---------------------------------------------------------------------------
-# Validation
-# ---------------------------------------------------------------------------
-
-def validate_target_keycloak(realm_data):
-    """
-    Validate the Keycloak issuer by decoding the identity-broker callback.
-    Do not search for the issuer as plain text: it is Base64-encoded in /sp/.
-    """
-    expected_issuer = f"{TARGET_URLS['keycloak']}/realms/{TARGET_REALM}"
-    client = find_identity_broker_client(realm_data)
-
-    for callback in client.get("redirectUris", []):
-        if isinstance(callback, str):
-            issuer = decode_callback_issuer(callback)
-            if issuer == expected_issuer:
-                return
-
-    raise RuntimeError(
-        "Target Keycloak issuer not found in identity-broker callback after "
-        f"decoding. Expected issuer: {expected_issuer}"
-    )
-
-
-def validate_old_origins_absent(realm_data, origin_mapping):
-    """
-    Verify that old origins have not survived as plain-text URLs.
-    Encoded callback issuers are validated separately.
-    """
-    all_text = "\n".join(walk_strings(realm_data))
-    remaining = [
-        old for old in origin_mapping
-        if old in all_text
-    ]
-
+    expected_issuer = targets["keycloak"] + "/realms/" + realm_name
+    decoded = decode_issuer(callback)
+    if decoded != expected_issuer:
+        raise RuntimeError(f"Generated callback issuer validation failed. Expected {expected_issuer}; decoded {decoded}.")
+    all_text = "\n".join(walk_strings(migrated))
+    remaining = [old for old in mapping if old in all_text]
     if remaining:
-        raise RuntimeError(
-            "Some source endpoint origins remain in the output JSON:\n  "
-            + "\n  ".join(remaining)
-        )
+        raise RuntimeError("Old source origins remain after replacement:\n  " + "\n  ".join(remaining))
 
-
-def validate_target_endpoints(realm_data):
-    """
-    Validate target Keycloak issuer through the callback and ensure target
-    portal/PF endpoints appear in the JSON where corresponding source
-    endpoints were discovered. Keycloak is intentionally validated by decode.
-    """
-    validate_target_keycloak(realm_data)
-
-
-# ---------------------------------------------------------------------------
-# Main
-# ---------------------------------------------------------------------------
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Rewrite Keycloak realm endpoint URLs for a target OpenShift environment."
-    )
-    parser.add_argument("--input", required=True, help="Input Keycloak realm JSON")
-    parser.add_argument("--output", required=True, help="Output migrated realm JSON")
-    parser.add_argument(
-        "--namespace",
-        required=True,
-        help="SOURCE OpenShift namespace for informational route-domain discovery",
-    )
-    args = parser.parse_args()
-
-    input_path = Path(args.input)
-    output_path = Path(args.output)
-
-    if not input_path.is_file():
-        raise SystemExit(f"ERROR: Input file not found: {input_path}")
-
-    if input_path.resolve() == output_path.resolve():
-        raise SystemExit("ERROR: Input and output paths must be different.")
-
-    try:
-        with input_path.open("r", encoding="utf-8") as handle:
-            realm_data = json.load(handle)
-    except json.JSONDecodeError as exc:
-        raise SystemExit(f"ERROR: Invalid input JSON: {exc}")
-
-    print("\nSOURCE / TARGET ENVIRONMENT")
-    print("=" * 64)
-    print(f"Source namespace : {args.namespace}")
-    source_domains = discover_source_openshift_domain(args.namespace)
-    print(f"Source domain(s) : {', '.join(source_domains) if source_domains else 'Not discovered'}")
-    print(f"Target namespace : {TARGET_NAMESPACE}")
-    print(f"Target domain    : {TARGET_OPENSHIFT_SERVER}")
-
-    print("\nTARGET URLS")
-    print("=" * 64)
-    for component, url in TARGET_URLS.items():
-        print(f"{component:22}: {url}")
-
-    source_endpoints = classify_source_endpoints(realm_data)
-
-    print("\nSOURCE ENDPOINTS")
-    print("=" * 64)
-    labels = {
-        "keycloak": "Keycloak",
-        "pingfederate_engine": "PingFederate Engine",
-        "pingfederate_admin": "PingFederate Admin",
-        "customer_portal": "Customer Portal",
-    }
-
-    for component, label in labels.items():
-        print(f"{label}:")
-        values = source_endpoints[component]
-        if values:
-            for value in values:
-                print(f"  {value}")
-        else:
-            print("  Not found in input JSON")
-
-    # Build a one-to-one origin mapping. All wildcard/path variants collapse
-    # to one origin, so they do not produce duplicate OLD/NEW mapping rows.
-    origin_mapping = {}
-    for component in (
-        "keycloak",
-        "pingfederate_engine",
-        "pingfederate_admin",
-        "customer_portal",
-    ):
-        for old_origin in source_endpoints[component]:
-            origin_mapping[old_origin] = TARGET_URLS[component]
-
-    print("\nSOURCE TO TARGET MAPPING")
-    print("=" * 64)
-    if not origin_mapping:
-        print("WARNING: No source endpoint origins were discovered in the input JSON.")
-    for old_origin, new_origin in sorted(origin_mapping.items()):
-        print(f"OLD: {old_origin}")
-        print(f"NEW: {new_origin}\n")
-
-    migrated = replace_recursively(realm_data, origin_mapping)
-
-    callback = update_identity_broker_callback(migrated)
-    deduplicate_client_uri_lists(migrated)
-
-    print("\nUPDATED IDENTITY-BROKER CALLBACK")
-    print("=" * 64)
-    print(callback)
-
-    # The callback contains the target Keycloak issuer encoded in Base64.
-    validate_target_endpoints(migrated)
-    validate_old_origins_absent(migrated, origin_mapping)
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8") as handle:
-        json.dump(migrated, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
-
-    # Re-open output to ensure the written artifact is valid JSON.
-    with output_path.open("r", encoding="utf-8") as handle:
-        json.load(handle)
-
-    print("\nSUCCESS")
-    print("=" * 64)
-    print(f"Migrated realm JSON written to: {output_path}")
-    print("Target Keycloak issuer in identity-broker callback: VALID")
-    print("Source endpoint origins in output: NONE")
-    print("\nNOTE: This script rewrites JSON only. It does not verify that target")
-    print("OpenShift routes are deployed or reachable.")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with dst.open("w", encoding="utf-8") as f:
+        json.dump(migrated, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    with dst.open(encoding="utf-8") as f:
+        json.load(f)
+    print("\nUPDATED IDENTITY-BROKER CALLBACK\n" + "=" * 64 + f"\n{callback}")
+    print("\nSUCCESS\n" + "=" * 64 + f"\nMigrated realm JSON written to: {dst}\nTarget callback issuer: VALID\nOld source origins remaining: NONE")
 
 
 if __name__ == "__main__":

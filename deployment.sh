@@ -407,6 +407,26 @@ echo "$KEYCLOAK_ROUTE"
 echo "$PF_ADMIN_ROUTE"
 echo "$PF_ENGINE_ROUTE"
 
+echo "===============Sample Application Deployment Started ============="
+helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
+  -n $NAMESPACE
+
+
+oc set env deployment/customer-portal-api \
+  -n "$NAMESPACE" \
+  NODE_TLS_REJECT_UNAUTHORIZED=0
+
+oc rollout restart deployment/customer-portal-api \
+  -n "$NAMESPACE"
+
+oc rollout status deployment/customer-portal-api \
+  -n "$NAMESPACE" \
+  --timeout=180s
+
+
+echo "=======================Sample Application Deployment Completed ====="
+
+
 
 echo "========================================"
 echo " Generate PingFederate Config"
@@ -472,8 +492,7 @@ echo "========================================"
 
 python3 utilities/migrate_realm.py \
   --input config-store/realm-export_verified_latest.json \
-  --output config-store/realm-config.json \
-  --namespace $NAMESPACE
+  --output config-store/realm-config.json
 
 #python3 utilities/update_realm_endpoints.py \
 #--input "config-store/realm-export_verified_latest.json" \
@@ -618,22 +637,22 @@ curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
   }'
 
 
-echo "===============Sample Application Deployment Started ============="
-helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
-  -n $NAMESPACE
+#echo "===============Sample Application Deployment Started ============="
+#helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
+#  -n $NAMESPACE
 
 
-oc set env deployment/customer-portal-api \
-  -n "$NAMESPACE" \
-  NODE_TLS_REJECT_UNAUTHORIZED=0
+#oc set env deployment/customer-portal-api \
+#  -n "$NAMESPACE" \
+#  NODE_TLS_REJECT_UNAUTHORIZED=0
 
-oc rollout restart deployment/customer-portal-api \
-  -n "$NAMESPACE"
+#oc rollout restart deployment/customer-portal-api \
+#  -n "$NAMESPACE"
 
-oc rollout status deployment/customer-portal-api \
-  -n "$NAMESPACE" \
-  --timeout=180s
+#oc rollout status deployment/customer-portal-api \
+#  -n "$NAMESPACE" \
+#  --timeout=180s
 
 
-echo "=======================Sample Application Deployment Completed ====="
+#echo "=======================Sample Application Deployment Completed ====="
 
