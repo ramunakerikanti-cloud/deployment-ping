@@ -1,0 +1,107 @@
+{
+  "input_archive": "config-store/pingfederate-data-12-09-2026-latest.zip",
+  "output_archive": "/Users/ramunakerikanti/deployment-ping/pingfederate_archive.zip",
+  "namespace": "ramunakerikanti-clou-dev",
+  "mode": "apply",
+  "targets": {
+    "engine": {
+      "route": "(explicit)",
+      "host": "yellow-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com",
+      "url": "https://yellow-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
+    },
+    "admin": {
+      "route": "(explicit)",
+      "host": "yellow-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com",
+      "url": "https://yellow-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
+    },
+    "keycloak": {
+      "route": "(explicit)",
+      "host": "keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com",
+      "url": "https://keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
+    },
+    "ldap": {
+      "service": "yellow-ciam-pingdirectory",
+      "host": "yellow-ciam-pingdirectory.ramunakerikanti-clou-dev.svc.cluster.local",
+      "port": 389
+    }
+  },
+  "source_environment": {
+    "keycloak_hosts": [
+      "keycloak-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com"
+    ],
+    "engine_hosts": [
+      "rabbit-ciam-pf-engine-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com"
+    ],
+    "ldap_hosts": [
+      "rabbit-ciam-pingdirectory:389"
+    ]
+  },
+  "changed_entries": {
+    "config-store/org.sourceid.saml20.domain.mgmt.impl.SslAuthPkCertManager.xml": [
+      {
+        "reason": "Keycloak Route host",
+        "count": 1
+      }
+    ],
+    "bearer-access-token-management-plugins/keycloakTokenManager.xml": [
+      {
+        "reason": "PingFederate Engine Route host",
+        "count": 2
+      }
+    ],
+    "connections/0/37da13253f490dbb8d465af8a7a455e8.xml": [
+      {
+        "reason": "Keycloak Route host",
+        "count": 7
+      }
+    ],
+    "connections/0/b894d1b145b4413075fcff583baeb1be.xml": [
+      {
+        "reason": "PingFederate Engine Route host",
+        "count": 1
+      }
+    ],
+    "connections/0/e970327b2eaad46c9ea13ab0262e0271.xml": [
+      {
+        "reason": "PingFederate Engine Route host",
+        "count": 1
+      }
+    ],
+    "sourceid-saml2-local-metadata.xml": [
+      {
+        "reason": "PingFederate Engine Route host",
+        "count": 2
+      }
+    ],
+    "pingfederate-ldap-ds.xml": [
+      {
+        "reason": "PingDirectory LDAP Service",
+        "count": 2
+      }
+    ],
+    "oauth-authz-server-settings.xml": [
+      {
+        "reason": "PingFederate Engine Route host",
+        "count": 1
+      }
+    ],
+    "openshift-migration-report.json": [
+      {
+        "reason": "Keycloak Route host",
+        "count": 3
+      },
+      {
+        "reason": "PingFederate Engine Route host",
+        "count": 2
+      }
+    ]
+  },
+  "changed_entry_count": 9,
+  "warnings": [
+    "Keycloak client redirect URIs and valid post-logout redirect URIs must also be updated in the target Keycloak realm/client.",
+    "SAML entity IDs, signing/encryption certificates, private keys, client secrets and other external IdP URLs were not rewritten.",
+    "Confirm PingDirectory TLS mode and service port; this migration preserves the archive LDAP TLS flags.",
+    "Confirm PF public base URL/proxy settings and verify generated OIDC/SAML endpoints after import and activation.",
+    "Admin Route is discovered and recorded for reference; it is not substituted for the Engine Route."
+  ]
+}

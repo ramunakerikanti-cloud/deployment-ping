@@ -471,10 +471,17 @@ echo "========================================"
 
 
 python3 utilities/update_realm_endpoints.py \
---input "config-store/realm-export_verified_latest.json" \
---output "$PWD/realm-export-target.json" \
---keycloak-url "https://$KEYCLOAK_ROUTE" \
---pf-engine-url "https://$PF_ENGINE_ROUTE"
+  --input config-store/realm-export_verified_latest.json \
+  --output config-store/realm-config.json \
+  --namespace $NAMESPACE \
+  --helm-release $RELEASE \
+  --keycloak-url "https://$KEYCLOAK_ROUTE"
+
+#python3 utilities/update_realm_endpoints.py \
+#--input "config-store/realm-export_verified_latest.json" \
+#--output "$PWD/realm-export-target.json" \
+#--keycloak-url "https://$KEYCLOAK_ROUTE" \
+#--pf-engine-url "https://$PF_ENGINE_ROUTE"
 
 
 #echo "Token Fetching ============"
@@ -572,7 +579,7 @@ REALM_RESPONSE=$(curl -sk \
   "https://${KEYCLOAK_ROUTE}/admin/realms" \
   -H "Authorization: Bearer ${TOKEN}" \
   -H "Content-Type: application/json" \
-  --data-binary @realm-export-target.json)
+  --data-binary @realm-config.json)
 
 REALM_HTTP_CODE=$(echo "$REALM_RESPONSE" | tail -n 1)
 REALM_BODY=$(echo "$REALM_RESPONSE" | sed '$d')

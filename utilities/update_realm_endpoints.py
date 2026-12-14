@@ -5,19 +5,92 @@ import argparse
 import base64
 import json
 import re
+import subprocess
 from pathlib import Path
 from urllib.parse import urlparse
 
 
-URL_PATTERN = re.compile(r"https?://[^\s\"'<>]+")
+URL_PATTERN = re.compile(r"""https?://[^\s"'<>#]+""")
+
+
+def run_command(command):
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"Command failed: {' '.join(command)}\n"
+            f"{result.stderr.strip()}"
+        )
+
+    return result.stdout.strip()
 
 
 def normalize_url(url):
-    return url.rstrip("/")
+    return url.strip().rstrip("/")
+
+
+def discover_namespace():
+    return run_command(["oc", "project", "-q"])
+
+
+def discover_openshift_routes(namespace):
+    output = run_command([
+        "oc", "get", "routes",
+        "-n", namespace,
+        "-o", "json"
+    ])
+
+    routes = json.loads(output)
+
+    hosts = {}
+
+    for route in routes.get("items", []):
+        name = route.get("metadata", {}).get("name", "")
+        host = route.get("spec", {}).get("host", "")
+
+        if host:
+            hosts[name] = host
+
+    if not hosts:
+        raise ValueError(
+            f"No OpenShift routes found in namespace {namespace}."
+        )
+
+    domains = {
+        host.split(".", 1)[1]
+        for host in hosts.values()
+        if "." in host
+    }
+
+    if len(domains) != 1:
+        raise ValueError(
+            "Expected one OpenShift application domain, found: "
+            + ", ".join(sorted(domains))
+        )
+
+    return hosts, domains.pop()
+
+
+def discover_keycloak_route(routes):
+    matches = [
+        host for name, host in routes.items()
+        if "keycloak" in name.lower()
+    ]
+
+    if len(matches) != 1:
+        raise ValueError(
+            "Expected exactly one Keycloak route; found: "
+            + ", ".join(matches)
+        )
+
+    return f"https://{matches[0]}"
 
 
 def extract_urls(data):
-    """Recursively extract URLs from all JSON string values."""
     urls = set()
 
     if isinstance(data, dict):
@@ -35,13 +108,15 @@ def extract_urls(data):
     return urls
 
 
-def decode_issuer_from_callback(callback_url):
-    """
-    Extract and decode the issuer embedded in a PingFederate
-    OIDC callback URI:
+def extract_base(url):
+    parsed = urlparse(url)
 
-    https://PF_ENGINE/sp/<base64-issuer-json>/cb.openid
-    """
+    return normalize_url(
+        f"{parsed.scheme}://{parsed.netloc}"
+    )
+
+
+def decode_issuer_from_callback(callback_url):
     match = re.search(
         r"/sp/([^/]+)/cb\.openid",
         callback_url
@@ -59,134 +134,97 @@ def decode_issuer_from_callback(callback_url):
             encoded + padding
         ).decode("utf-8")
 
-        issuer_data = json.loads(decoded)
-
-        return issuer_data.get("iss")
+        return json.loads(decoded).get("iss")
 
     except (ValueError, UnicodeDecodeError, json.JSONDecodeError):
         return None
 
 
 def extract_keycloak_base(issuer):
-    """Convert Keycloak issuer URL into its base URL."""
     if not issuer:
         return None
 
-    match = re.match(
-        r"^(https?://[^/]+(?:/[^/]+)*?)/realms/[^/]+/?$",
-        issuer
+    parsed = urlparse(issuer)
+
+    if not parsed.scheme or not parsed.netloc:
+        return None
+
+    if "/realms/" not in parsed.path:
+        return None
+
+    context_path = parsed.path.split("/realms/")[0]
+
+    return normalize_url(
+        f"{parsed.scheme}://{parsed.netloc}{context_path}"
     )
-
-    if match:
-        return normalize_url(match.group(1))
-
-    return None
-
 
 
 def discover_endpoints(realm):
-    """
-    Discover actual Keycloak and PingFederate endpoints.
-
-    Ignore documentation URLs such as www.keycloak.org.
-    Prefer Keycloak issuer URLs and PingFederate OIDC callbacks.
-    """
-
     urls = extract_urls(realm)
 
     keycloak_urls = set()
     pf_engine_urls = set()
+    portal_urls = set()
 
     for url in urls:
-
         parsed = urlparse(url)
         host = (parsed.hostname or "").lower()
         path = parsed.path or ""
 
-        # Detect Keycloak realm issuer URLs only.
-        if "/realms/" in path:
+        if host.startswith("customer-portal-"):
+            portal_urls.add(extract_base(url))
 
+        if "/realms/" in path:
             if (
                 "keycloak" in host
                 or "openshiftapps.com" in host
             ):
-                base = normalize_url(
-                    f"{parsed.scheme}://{parsed.netloc}"
+                context_path = path.split("/realms/")[0]
+
+                keycloak_urls.add(
+                    normalize_url(
+                        f"{parsed.scheme}://{parsed.netloc}{context_path}"
+                    )
                 )
 
-                # Preserve Keycloak context path if present.
-                realm_path = path.split("/realms/")[0]
+        if re.search(r"/sp/[^/]+/cb\.openid$", path):
+            pf_engine_urls.add(extract_base(url))
 
-                if realm_path:
-                    base += realm_path
-
-                keycloak_urls.add(base)
-
-        # Detect PingFederate OIDC callback URLs.
-        if re.search(
-            r"/sp/[^/]+/cb\.openid$",
-            path
-        ):
-
-            pf_base = normalize_url(
-                f"{parsed.scheme}://{parsed.netloc}"
-            )
-
-            pf_engine_urls.add(pf_base)
-
-            # Extract Keycloak issuer from encoded callback.
             issuer = decode_issuer_from_callback(url)
-
             issuer_base = extract_keycloak_base(issuer)
 
             if issuer_base:
                 keycloak_urls.add(issuer_base)
 
-        # Detect PingFederate engine hostnames.
         if "pingfederate-engine" in host:
+            pf_engine_urls.add(extract_base(url))
 
-            pf_engine_urls.add(
-                normalize_url(
-                    f"{parsed.scheme}://{parsed.netloc}"
-                )
+    def require_single(name, values, required=True):
+        if not values and required:
+            raise ValueError(
+                f"Unable to discover old {name} endpoint."
             )
 
-    if not keycloak_urls:
-        raise ValueError(
-            "Unable to discover Keycloak deployment endpoint."
-        )
+        if len(values) > 1:
+            raise ValueError(
+                f"Multiple old {name} endpoints detected: "
+                + ", ".join(sorted(values))
+            )
 
-    if not pf_engine_urls:
-        raise ValueError(
-            "Unable to discover PingFederate engine endpoint."
-        )
-
-    if len(keycloak_urls) != 1:
-        raise ValueError(
-            "Multiple Keycloak deployment endpoints detected: "
-            + ", ".join(sorted(keycloak_urls))
-        )
-
-    if len(pf_engine_urls) != 1:
-        raise ValueError(
-            "Multiple PingFederate engine endpoints detected: "
-            + ", ".join(sorted(pf_engine_urls))
-        )
+        return next(iter(values)) if values else None
 
     return (
-        next(iter(keycloak_urls)),
-        next(iter(pf_engine_urls))
+        require_single("Keycloak", keycloak_urls),
+        require_single("PingFederate", pf_engine_urls),
+        require_single("Customer Portal", portal_urls, False)
     )
 
+
 def encode_keycloak_issuer(issuer):
-    """Generate the URL-safe encoded issuer JSON."""
     issuer_json = json.dumps(
         {"iss": issuer},
         separators=(",", ":")
-    )
-
-    # Preserve escaped-slash formatting.
-    issuer_json = issuer_json.replace("/", r"\/")
+    ).replace("/", r"\/")
 
     encoded = base64.urlsafe_b64encode(
         issuer_json.encode("utf-8")
@@ -196,7 +234,6 @@ def encode_keycloak_issuer(issuer):
 
 
 def replace_endpoints(data, replacements):
-    """Recursively replace endpoint references in JSON."""
     if isinstance(data, dict):
         return {
             key: replace_endpoints(value, replacements)
@@ -211,63 +248,43 @@ def replace_endpoints(data, replacements):
 
     if isinstance(data, str):
         for old, new in replacements.items():
-            data = data.replace(old, new)
+            if old:
+                data = data.replace(old, new)
 
         return data
 
     return data
 
 
-def update_identity_broker(
-    realm,
-    keycloak_url,
-    pf_engine_url
-):
-    """Regenerate the PingFederate OIDC callback URI."""
+def update_identity_broker(realm, keycloak_url, pf_engine_url):
     realm_name = realm.get("realm")
 
     if not realm_name:
-        raise ValueError(
-            "Realm name is missing from the JSON backup."
-        )
+        raise ValueError("Realm name is missing.")
 
-    issuer = (
-        f"{keycloak_url}/realms/{realm_name}"
-    )
-
-    encoded_issuer = encode_keycloak_issuer(issuer)
+    issuer = f"{keycloak_url}/realms/{realm_name}"
 
     callback_uri = (
         f"{pf_engine_url}/sp/"
-        f"{encoded_issuer}/cb.openid"
+        f"{encode_keycloak_issuer(issuer)}/cb.openid"
     )
 
-    clients = realm.get("clients", [])
-
-    broker_clients = [
-        client for client in clients
+    brokers = [
+        client for client in realm.get("clients", [])
         if client.get("clientId") == "identity-broker"
     ]
 
-    if len(broker_clients) != 1:
+    if len(brokers) != 1:
         raise ValueError(
-            "Expected exactly one 'identity-broker' client; "
-            f"found {len(broker_clients)}."
+            f"Expected one identity-broker; found {len(brokers)}."
         )
 
-    broker = broker_clients[0]
-
-    existing_uris = broker.get("redirectUris", [])
-
+    broker = brokers[0]
     updated_uris = []
     callback_replaced = False
 
-    for uri in existing_uris:
-
-        if (
-            "/sp/" in uri
-            and uri.endswith("/cb.openid")
-        ):
+    for uri in broker.get("redirectUris", []):
+        if "/sp/" in uri and uri.endswith("/cb.openid"):
             if not callback_replaced:
                 updated_uris.append(callback_uri)
                 callback_replaced = True
@@ -277,48 +294,53 @@ def update_identity_broker(
     if not callback_replaced:
         updated_uris.append(callback_uri)
 
-    # Remove duplicate redirect URIs while preserving order.
     broker["redirectUris"] = list(dict.fromkeys(updated_uris))
 
-    print("\nUpdated identity-broker client")
-    print("--------------------------------")
-    print("Client ID   :", broker["clientId"])
-    print("New issuer  :", issuer)
-    print("Callback URI:", callback_uri)
+    print("\nUpdated identity-broker callback:")
+    print(callback_uri)
+
+
+def update_client_uri_lists(realm):
+    for client in realm.get("clients", []):
+        for field in ("redirectUris", "webOrigins"):
+            if isinstance(client.get(field), list):
+                client[field] = list(
+                    dict.fromkeys(client[field])
+                )
 
 
 def main():
-
     parser = argparse.ArgumentParser(
-        description=(
-            "Automatically discover and update Keycloak "
-            "and PingFederate endpoints in a Keycloak "
-            "realm export."
-        )
+        description="Automatically migrate Keycloak realm endpoints."
+    )
+
+    parser.add_argument("--input", required=True)
+    parser.add_argument("--output", required=True)
+
+    parser.add_argument(
+        "--namespace",
+        help="Optional. Defaults to current oc project."
     )
 
     parser.add_argument(
-        "--input",
+        "--helm-release",
         required=True,
-        help="Input Keycloak realm JSON backup"
-    )
-
-    parser.add_argument(
-        "--output",
-        required=True,
-        help="Output updated realm JSON"
+        help="PingFederate Helm release name."
     )
 
     parser.add_argument(
         "--keycloak-url",
-        required=True,
-        help="New Keycloak base URL"
+        help="Optional. Defaults to discovered Keycloak route."
     )
 
     parser.add_argument(
-        "--pf-engine-url",
-        required=True,
-        help="New PingFederate engine base URL"
+        "--portal-host-template",
+        default="customer-portal-{namespace}"
+    )
+
+    parser.add_argument(
+        "--pf-engine-host-template",
+        default="{helm_release}-pf-engine-{namespace}"
     )
 
     args = parser.parse_args()
@@ -329,57 +351,73 @@ def main():
     if not input_file.is_file():
         raise FileNotFoundError(input_file)
 
-    keycloak_url = normalize_url(args.keycloak_url)
-    pf_engine_url = normalize_url(args.pf_engine_url)
+    # Discover OpenShift deployment details.
+    namespace = args.namespace or discover_namespace()
 
-    # Load original realm export.
-    with input_file.open(
-        "r",
-        encoding="utf-8"
-    ) as file:
+    routes, openshift_server = discover_openshift_routes(namespace)
+
+    keycloak_url = (
+        normalize_url(args.keycloak_url)
+        if args.keycloak_url
+        else discover_keycloak_route(routes)
+    )
+
+    portal_host = args.portal_host_template.format(
+        namespace=namespace,
+        helm_release=args.helm_release
+    )
+
+    pf_host = args.pf_engine_host_template.format(
+        namespace=namespace,
+        helm_release=args.helm_release
+    )
+
+    portal_url = f"https://{portal_host}.{openshift_server}"
+    pf_engine_url = f"https://{pf_host}.{openshift_server}"
+
+    # Load source realm.
+    with input_file.open("r", encoding="utf-8") as file:
         realm = json.load(file)
 
-    # Automatically discover old endpoints.
-    old_keycloak_url, old_pf_engine_url = (
-        discover_endpoints(realm)
-    )
+    old_keycloak, old_pf, old_portal = discover_endpoints(realm)
 
-    print("\nDiscovered existing endpoints")
-    print("--------------------------------")
-    print("Old Keycloak URL :", old_keycloak_url)
-    print("Old PF Engine URL:", old_pf_engine_url)
+    print("\nDISCOVERED OPENSHIFT CONFIGURATION")
+    print("----------------------------------")
+    print("Namespace       :", namespace)
+    print("OpenShift domain:", openshift_server)
+    print("Keycloak        :", keycloak_url)
+    print("Helm release    :", args.helm_release)
+    print("Portal          :", portal_url)
+    print("PF Engine       :", pf_engine_url)
 
-    print("\nTarget environment")
-    print("--------------------------------")
-    print("New Keycloak URL :", keycloak_url)
-    print("New PF Engine URL:", pf_engine_url)
-
-    # Prevent accidental no-op or ambiguous replacement.
-    if keycloak_url == old_keycloak_url:
-        print("\nKeycloak endpoint is unchanged.")
-
-    if pf_engine_url == old_pf_engine_url:
-        print("PingFederate endpoint is unchanged.")
+    print("\nOLD ENDPOINTS")
+    print("----------------------------------")
+    print("Keycloak :", old_keycloak)
+    print("PF Engine:", old_pf)
+    print("Portal   :", old_portal)
 
     replacements = {
-        old_keycloak_url: keycloak_url,
-        old_pf_engine_url: pf_engine_url
+        old_keycloak: keycloak_url,
+        old_pf: pf_engine_url
     }
 
-    # Replace old endpoints throughout the realm.
-    realm = replace_endpoints(
-        realm,
-        replacements
-    )
+    if old_portal:
+        replacements[old_portal] = portal_url
 
-    # Regenerate special PingFederate callback URI.
+    # Replace old endpoints throughout JSON, including
+    # webOrigins and concatenated post-logout URI strings.
+    realm = replace_endpoints(realm, replacements)
+
+    # Rebuild the PingFederate OIDC callback.
     update_identity_broker(
         realm,
         keycloak_url,
         pf_engine_url
     )
 
-    # Validate serialized JSON.
+    update_client_uri_lists(realm)
+
+    # Validate JSON.
     serialized = json.dumps(
         realm,
         indent=2,
@@ -388,7 +426,6 @@ def main():
 
     json.loads(serialized)
 
-    # Create output directory if required.
     output_file.parent.mkdir(
         parents=True,
         exist_ok=True
@@ -399,9 +436,9 @@ def main():
         encoding="utf-8"
     )
 
-    print("\n================================")
-    print("Realm endpoint migration completed")
-    print("================================")
+    print("\n===================================")
+    print("REALM MIGRATION COMPLETED")
+    print("===================================")
     print("Input :", input_file)
     print("Output:", output_file)
 
@@ -410,7 +447,5 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as error:
-        raise SystemExit(
-            f"\nERROR: {error}"
-        )
+        raise SystemExit(f"\nERROR: {error}")
 
