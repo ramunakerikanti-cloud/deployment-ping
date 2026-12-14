@@ -461,6 +461,16 @@ curl -k -u 'Administrator:2FederateM0re' \
   "https://$PF_ADMIN_ROUTE/pf-admin-api/v1/configArchive/import"
 
 
+echo "============Migrate OAuth Endpoints==================="
+
+python3 utilities/migrate_oauth_client.py \  
+        --input customer-portal-pf-client.json \
+        --output customer-portal-pf-create.json
+
+
+echo "=============Creation oAuth Client=================="
+PF_ADMIN_USER=Administrator PF_ADMIN_PASSWORD=2FederateM0re python3 utilities/oauth_client.py --create-from customer-portal-pf-create.json
+
 #echo "=============== PingFederate OAuth Client Creation ==============="
 #
 #
@@ -640,7 +650,7 @@ curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
     "emailTheme": "keycloak"
   }'
 
-
+echo "=================Script Ended================"
 #echo "===============Sample Application Deployment Started ============="
 #helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
 #  -n $NAMESPACE
