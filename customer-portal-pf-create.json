@@ -31,14 +31,14 @@
   "authorizationDetailTypes": [],
   "defaultAccessTokenManagerRef": {
     "id": "keycloakTokenManager",
-    "location": "https://red-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/accessTokenManagers/keycloakTokenManager"
+    "location": "https://orange-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/accessTokenManagers/keycloakTokenManager"
   },
   "restrictToDefaultAccessTokenManager": false,
   "validateUsingAllEligibleAtms": false,
   "oidcPolicy": {
     "policyGroup": {
       "id": "KeycloakOIDC",
-      "location": "https://red-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/openIdConnect/policies/KeycloakOIDC"
+      "location": "https://orange-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/openIdConnect/policies/KeycloakOIDC"
     },
     "grantAccessSessionRevocationApi": false,
     "grantAccessSessionSessionManagementApi": false,
