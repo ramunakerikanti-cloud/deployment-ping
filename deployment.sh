@@ -463,9 +463,7 @@ curl -k -u 'Administrator:2FederateM0re' \
 
 echo "============Migrate OAuth Endpoints==================="
 
-python3 utilities/migrate_oauth_client.py \  
-        --input customer-portal-pf-client.json \
-        --output customer-portal-pf-create.json
+python3 utilities/migrate_oauth_client.py --input customer-portal-pf-client.json --output customer-portal-pf-create.json
 
 
 echo "=============Creation oAuth Client=================="
