@@ -376,10 +376,23 @@ oc process -f https://raw.githubusercontent.com/keycloak/keycloak-quickstarts/re
 
 cd "$HOME"
 
+#if [ -d "deployment-ping/.git" ]; then
+#    echo "Repository already exists. Skipping clone."
+#else
+#    git clone https://github.com/ramunakerikanti-cloud/deployment-ping
+#fi
+
+
 if [ -d "deployment-ping/.git" ]; then
-    echo "Repository already exists. Skipping clone."
+
+    echo "Repository already exists. Pulling latest changes..."
+    git -C deployment-ping pull || exit 1
+
 else
-    git clone https://github.com/ramunakerikanti-cloud/deployment-ping
+
+    echo "Repository does not exist. Cloning..."
+    git clone https://github.com/ramunakerikanti-cloud/deployment-ping || exit 1
+
 fi
 
 
