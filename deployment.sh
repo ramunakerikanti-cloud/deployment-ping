@@ -517,7 +517,7 @@ echo "========================================"
 
 python3 utilities/migrate_realm_openshift.py \
   --input config-store/realm-export-original.json \
-  --output realm-export-updated.json
+  --output realm-export-updated.json --keycloak-route https://$KEYCLOAK_ROUTE
 
 #python3 utilities/update_realm_endpoints.py \
 #--input "config-store/realm-export_verified_latest.json" \
@@ -691,7 +691,7 @@ curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
 
 
 echo "===============External Keycloak Deployment==================="
-oc process -f https://raw.githubusercontent.com/keycloak/keycloak-quickstarts/refs/heads/main/openshift/keycloak.yaml -p APPLICATION_NAME=kc-ext -p KC_BOOTSTRAP_ADMIN_USERNAME=admin -p KC_BOOTSTRAP_ADMIN_PASSWORD=admin -p NAMESPACE=ramunakerikanti-clou-dev | oc apply -f -
+oc process -f https://raw.githubusercontent.com/keycloak/keycloak-quickstarts/refs/heads/main/openshift/keycloak.yaml -p APPLICATION_NAME=kc-ext -p KC_BOOTSTRAP_ADMIN_USERNAME=admin -p KC_BOOTSTRAP_ADMIN_PASSWORD=admin -p NAMESPACE=$NAMESPACE | oc apply -f -
 
 oc rollout status dc/kc-ext -n "$NAMESPACE"
 
@@ -704,7 +704,7 @@ KC_EXT_HEALTH_URL="https://${KC_EXT_ROUTE}/realms/master/.well-known/openid-conf
 
 for attempt in {1..2}; do
     if curl -sk --connect-timeout 10 --max-time 20 \
-        -f "$KC_EXT__HEALTH_URL" >/dev/null; then
+        -f "$KC_EXT_HEALTH_URL" >/dev/null; then
         echo "Keycloak is healthy."
         break
     fi
@@ -720,7 +720,7 @@ done
 
 python3 utilities/migrate_realm_openshift.py \
   --input config-store/realm-kc-external.json \
-  --output realm-kc-export-updated.json
+  --output realm-kc-export-updated.json --keycloak-route https://$KC_EXT_ROUTE
 
 
 echo "=============== Requesting External Keycloak Token ==============="
@@ -759,7 +759,7 @@ KC_TOKEN=$(echo "$TOKEN_BODY" | jq -r '.access_token // empty')
 echo "Keycloak access token obtained successfully."
 
 
-echo "===== Keycloak Realm Creation ====="
+echo "===== External Keycloak Realm Creation ====="
 
 KC_REALM_RESPONSE=$(curl -sk \
   -w "\n%{http_code}" \
@@ -792,7 +792,6 @@ esac
 echo "==================Keycloak User Creation======================"
 
 curl -sk -X POST "https://$KC_EXT_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $KC_TOKEN" -H "Content-Type: application/json" --data-binary @config-store/users-ext.json | jq .
-
 
 
 echo "====================Script Ended here========================"

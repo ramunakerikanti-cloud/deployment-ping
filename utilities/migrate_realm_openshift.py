@@ -272,7 +272,31 @@ def discover_source(realm):
     )
 
 
-def discover_target():
+def keycloak_route_matches(selector, route_name, host):
+    """
+    Match --keycloak-route against an OpenShift route name or HTTPS URL.
+    URL matching is by hostname, so an optional trailing slash is harmless.
+    """
+    if not selector:
+        return False
+
+    selector = selector.strip()
+    if not selector:
+        return False
+
+    parsed = urlparse(selector if "://" in selector else "")
+    if parsed.scheme or parsed.netloc:
+        if parsed.scheme.lower() != "https" or not parsed.hostname:
+            raise RuntimeError(
+                "--keycloak-route URL must be a valid HTTPS URL, "
+                f"for example https://{host}; received: {selector}"
+            )
+        return parsed.hostname.lower() == (host or "").lower()
+
+    return selector.lower() == (route_name or "").lower()
+
+
+def discover_target(keycloak_route=None):
     namespace = run_oc(["project", "-q"]).strip()
 
     if not namespace:
@@ -293,6 +317,7 @@ def discover_target():
 
     routes = data.get("items", [])
     found = {key: [] for key in COMPONENTS}
+    selected_keycloak_matches = []
 
     for route in routes:
 
@@ -317,17 +342,59 @@ def discover_target():
 
         kind = classify_host(haystack)
 
+        route_record = (
+            f"https://{host}",
+            name,
+            host,
+        )
+
         if kind:
-            found[kind].append((
-                f"https://{host}",
-                name,
-                host,
-            ))
+            found[kind].append(route_record)
+
+        # Explicit selection may identify a Keycloak route whose name/host
+        # does not contain the word "keycloak" (for example, an internal
+        # demo service route).
+        if keycloak_route and keycloak_route_matches(
+            keycloak_route, name, host
+        ):
+            selected_keycloak_matches.append(route_record)
 
     
     targets = {}
 
+    if keycloak_route:
+        if len(selected_keycloak_matches) != 1:
+            available = ", ".join(
+                f"{name} (https://{host})"
+                for _, name, host in (
+                    selected_keycloak_matches
+                    if selected_keycloak_matches
+                    else [
+                        (f"https://{item.get('spec', {}).get('host', '')}",
+                         item.get("metadata", {}).get("name", ""),
+                         item.get("spec", {}).get("host", ""))
+                        for item in routes
+                        if item.get("spec", {}).get("host")
+                    ]
+                )
+            )
+            if not selected_keycloak_matches:
+                raise RuntimeError(
+                    f"Keycloak route '{keycloak_route}' was not found "
+                    f"in namespace {namespace}. Check the route name or "
+                    "HTTPS hostname with: oc get routes -n "
+                    f"{namespace}"
+                )
+            raise RuntimeError(
+                f"Keycloak route selector '{keycloak_route}' matched "
+                f"{len(selected_keycloak_matches)} routes: {available}"
+            )
+
+        targets["keycloak"] = selected_keycloak_matches[0][0]
+
     for kind, matches in found.items():
+        if kind == "keycloak" and keycloak_route:
+            continue
 
         if not matches:
             continue
@@ -369,9 +436,15 @@ def discover_target():
                 for _, name, host in matches
             )
 
+            hint = (
+                " Use --keycloak-route with the intended route name "
+                "or full HTTPS URL."
+                if kind == "keycloak"
+                else ""
+            )
             raise RuntimeError(
                 f"Multiple destination routes match "
-                f"{LABELS[kind]}: {detail}"
+                f"{LABELS[kind]}: {detail}.{hint}"
             )
 
 
@@ -465,6 +538,14 @@ def main():
 
     parser.add_argument("--input", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument(
+        "--keycloak-route",
+        help=(
+            "Explicit destination Keycloak OpenShift route name or "
+            "full HTTPS URL. Use this when multiple Keycloak instances "
+            "are running in the active namespace."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -502,7 +583,7 @@ def main():
         target_domains,
         targets,
         route_inventory,
-    ) = discover_target()
+    ) = discover_target(args.keycloak_route)
 
     print("\nSOURCE / TARGET ENVIRONMENT")
     print("=" * 64)
@@ -514,6 +595,8 @@ def main():
     print(f"Target API server      : {target_api_server}")
     print(f"Target domain(s)       : {', '.join(target_domains) or 'Not found'}")
     print(f"Realm                  : {realm_name}")
+    if args.keycloak_route:
+        print(f"Keycloak route input   : {args.keycloak_route}")
 
     print("\nDESTINATION ROUTES")
     print("=" * 64)
