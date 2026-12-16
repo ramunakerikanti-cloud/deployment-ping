@@ -631,20 +631,29 @@ def main():
         )
 
     # Verify that source origins were replaced.
+    # Verify that changed source origins were replaced.
+    # If source and target origins are identical, they are not stale.
     all_text = "\n".join(walk_strings(migrated))
+
+    stale_origins = {
+        old
+        for old, new in mapping.items()
+        if old != new
+    }
 
     remaining = [
         old
-        for old in mapping
+        for old in stale_origins
         if old in all_text
     ]
 
     if remaining:
         raise RuntimeError(
-            "Old source origins remain after replacement:\n"
-            + "\n".join(remaining)
-        )
+             "Old source origins remain after replacement:\n"
+              + "\n".join(remaining)
+    )
 
+    print("Source-origin validation: PASSED")
     dst.parent.mkdir(parents=True, exist_ok=True)
 
     with dst.open("w", encoding="utf-8") as file:
