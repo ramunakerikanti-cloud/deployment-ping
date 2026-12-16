@@ -1,0 +1,12 @@
+# Ignore a specific file
+.env
+
+# Ignore an entire folder (include the trailing slash)
+node_modules/
+
+# Ignore all files with a specific extension
+*.log
+
+# Ignore macOS system files
+.DS_Store
+
