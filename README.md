@@ -140,10 +140,46 @@ for cmd in git curl wget jq python3 pip3 openssl oc helm; do
     fi
 done
 ```
+###  4 – Validate Keycloak Redirect URI Length
+
+> ⚠️ **WARNING: Redirect URI MUST NOT EXCEED 255 CHARACTERS**
+
+During Keycloak realm migration, the generated PingFederate `identity-broker` redirect URI must be validated before importing the migrated realm.
+
+**Validation requirements:**
+
+- Maximum configured redirect URI length: **255 characters**.
+- 255 characters: PASS.
+- More than 255 characters: FAIL.
+- Validate redirect URIs across all Keycloak clients, not only `identity-broker`.
+- Do not truncate or manually modify the generated callback URI.
+- Do not generate or overwrite the migrated realm JSON if validation fails.
+
+**Example validation results:**
+
+| Redirect URI length | Status |
+|---:|---|
+| 240 | PASS |
+| 255 | PASS |
+| 256 | FAIL – EXCEEDS THRESHOLD |
+| 270 | FAIL – EXCEEDS THRESHOLD |
+
+**If validation fails:**
+
+1. Identify the affected Keycloak client and redirect URI.
+2. Review the generated PingFederate callback URL.
+3. Verify the Keycloak issuer URL and PingFederate Engine hostname.
+4. Check whether unnecessarily long OpenShift route hostnames are contributing to the URI length.
+5. Reduce hostname length where possible without changing the issuer identity or callback structure.
+6. Re-run the migration utility and confirm that all redirect URI validations pass.
+
+**Deployment gate:** Do not import the migrated Keycloak realm until redirect URI length validation passes.
+
+**Important:** The 255-character threshold is the validation policy enforced by this migration utility. It should not be interpreted as a universal Keycloak platform limit.
 
 ---
 
-## 4. Repository Setup
+## 5. Repository Setup
 
 Clone the deployment repository or update the existing local repository.
 
@@ -170,7 +206,7 @@ Review the prerequisite and deployment documentation before proceeding.
 
 ---
 
-## 5. Pre-Deployment Process
+## 6. Pre-Deployment Process
 
 ### Step 1 – Load deployment credentials
 
@@ -195,7 +231,7 @@ Log in using an OpenShift API token.
 ```bash
 oc login \
   --token='sha256~REPLACE_WITH_TOKEN' \
-  --server='https://api.rm3.7wse.p1.openshiftapps.com:6443'
+  --server='<openshift cluster Hostname>'
 ```
 
 Replace `REPLACE_WITH_TOKEN` with the actual token issued by the OpenShift console.
@@ -273,7 +309,7 @@ This helps identify an existing deployment before initiating an upgrade or insta
 
 ---
 
-## 6. Deployment Execution
+## 7. Deployment Execution
 
 ### Step 1 – Initiate deployment
 
@@ -342,7 +378,7 @@ Review logs for startup errors, configuration failures, database connection prob
 
 ---
 
-## 7. Post-Deployment Configuration
+## 8. Post-Deployment Configuration
 
 Complete the following configuration steps after the Helm deployment has finished successfully.
 
@@ -472,7 +508,7 @@ Verify that:
 - PingFederate initiates the configured Keycloak Identity Provider flow.
 - The browser returns to the Customer Portal after successful authentication.
 
-### Step 8 – Validate internal Keycloak authentication
+### Step 9 – Validate internal Keycloak authentication
 
 During the login flow, verify that the application redirects to the internal Keycloak Identity Provider configured in PingFederate.
 
@@ -495,7 +531,7 @@ Do not assume that a successful Keycloak login alone confirms the complete integ
 
 ---
 
-## 8. End-to-End Validation Checklist
+## 10. End-to-End Validation Checklist
 
 Use this checklist to confirm deployment and integration readiness.
 
@@ -542,7 +578,7 @@ Use this checklist to confirm deployment and integration readiness.
 
 ---
 
-## 9. Troubleshooting Commands
+## 11. Troubleshooting Commands
 
 ### Check pods and events
 
@@ -590,7 +626,7 @@ oc project
 
 ---
 
-## 10. Deployment Completion Criteria
+## 12. Deployment Completion Criteria
 
 The deployment can be considered complete when:
 
