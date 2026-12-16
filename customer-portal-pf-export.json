@@ -8,8 +8,8 @@
     "AUTHORIZATION_CODE"
   ],
   "name": "Customer Access Portal",
-  "modificationDate": "2026-12-15T09:11:19.597Z",
-  "creationDate": "2026-12-15T09:11:19.636Z",
+  "modificationDate": "2026-12-16T06:36:15.413Z",
+  "creationDate": "2026-12-16T06:36:15.444Z",
   "refreshRolling": "SERVER_DEFAULT",
   "refreshTokenRollingIntervalType": "SERVER_DEFAULT",
   "persistentGrantExpirationType": "SERVER_DEFAULT",
@@ -31,14 +31,14 @@
   "authorizationDetailTypes": [],
   "defaultAccessTokenManagerRef": {
     "id": "keycloakTokenManager",
-    "location": "https://orange-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/accessTokenManagers/keycloakTokenManager"
+    "location": "https://ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/accessTokenManagers/keycloakTokenManager"
   },
   "restrictToDefaultAccessTokenManager": false,
   "validateUsingAllEligibleAtms": false,
   "oidcPolicy": {
     "policyGroup": {
       "id": "KeycloakOIDC",
-      "location": "https://orange-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/openIdConnect/policies/KeycloakOIDC"
+      "location": "https://ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/openIdConnect/policies/KeycloakOIDC"
     },
     "grantAccessSessionRevocationApi": false,
     "grantAccessSessionSessionManagementApi": false,

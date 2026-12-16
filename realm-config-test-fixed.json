@@ -947,7 +947,7 @@
       "clientAuthenticatorType": "client-secret",
       "secret": "**********",
       "redirectUris": [
-        "https://orange-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/sp/eyJpc3MiOiJodHRwczpcL1wva2V5Y2xvYWstcmFtdW5ha2VyaWthbnRpLWNsb3UtZGV2LmFwcHMucm0zLjd3c2UucDEub3BlbnNoaWZ0YXBwcy5jb21cL3JlYWxtc1wvcGluZ2lkZW50aXR5LWNpYW0ifQ/cb.openid"
+        "https://orange-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/sp/*"
       ],
       "webOrigins": [],
       "notBefore": 0,

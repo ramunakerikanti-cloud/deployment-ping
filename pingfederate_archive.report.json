@@ -6,13 +6,13 @@
   "targets": {
     "engine": {
       "route": "(explicit)",
-      "host": "orange-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com",
-      "url": "https://orange-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
+      "host": "ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com",
+      "url": "https://ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
     },
     "admin": {
       "route": "(explicit)",
-      "host": "orange-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com",
-      "url": "https://orange-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
+      "host": "ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com",
+      "url": "https://ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
     },
     "keycloak": {
       "route": "(explicit)",
@@ -20,8 +20,8 @@
       "url": "https://keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com"
     },
     "ldap": {
-      "service": "orange-ciam-pingdirectory",
-      "host": "orange-ciam-pingdirectory.ramunakerikanti-clou-dev.svc.cluster.local",
+      "service": "ciam-pingdirectory",
+      "host": "ciam-pingdirectory.ramunakerikanti-clou-dev.svc.cluster.local",
       "port": 389
     }
   },
