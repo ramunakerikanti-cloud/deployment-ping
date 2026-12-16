@@ -6,7 +6,7 @@
       "enabled": true,
       "firstName": "Alice",
       "lastName": "Customer",
-      "email": "alice@example.com",
+      "email": "alice@internal.com",
       "credentials": [
         {
           "type": "password",
@@ -21,7 +21,7 @@
       "enabled": true,
       "firstName": "Bob",
       "lastName": "Support",
-      "email": "bob@example.com",
+      "email": "bob@internal.com",
       "credentials": [
         {
           "type": "password",
@@ -36,7 +36,7 @@
       "enabled": true,
       "firstName": "charlie",
       "lastName": "manager",
-      "email": "charlie@example.com",
+      "email": "charlie@internal.com",
       "credentials": [
         {
           "type": "password",
@@ -51,7 +51,7 @@
       "enabled": true,
       "firstName": "mark",
       "lastName": "Admin",
-      "email": "mark@example.com",
+      "email": "mark@internal.com",
       "credentials": [
         {
           "type": "password",
