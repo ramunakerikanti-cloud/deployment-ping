@@ -121,11 +121,11 @@ global:
       fsGroup: null
       runAsUser: null
 
-#pingdirectory:
-#  enabled: true
-#  envs:
-#    SERVER_PROFILE_URL: https://www.github.com/pingidentity/pingidentity-server-profiles.git
-#    SERVER_PROFILE_PATH: baseline/pingdirectory
+pingdirectory:
+  enabled: true
+  envs:
+    SERVER_PROFILE_URL: https://www.github.com/pingidentity/pingidentity-server-profiles.git
+    SERVER_PROFILE_PATH: baseline/pingdirectory
 
 
 #############################################################
