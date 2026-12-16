@@ -452,7 +452,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-12-09-2026-latest.zip $PWD/pingfederate_archive.zip \
+  config-store/pingfederate-data-original.zip $PWD/pingfederate_archive.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
@@ -470,13 +470,13 @@ echo "========================================"
 curl -k -u 'Administrator:2FederateM0re' \
   -X POST \
   -H 'X-XSRF-Header: PingFederate' \
-  -F "file=@$PWD/pingfederate_archive.zip" \
+  -F "file=@$PWD/pingfederate-data-updated.zip" \
   "https://$PF_ADMIN_ROUTE/pf-admin-api/v1/configArchive/import"
 
 
 echo "============Migrate OAuth Endpoints==================="
 
-python3 utilities/migrate_oauth_client.py --input customer-portal-pf-client.json --output customer-portal-pf-create.json
+python3 utilities/migrate_oauth_client.py --input config-store/customer-portal-pf-client.json --output customer-portal-pf-create.json
 
 
 echo "=============Creation oAuth Client=================="
@@ -516,8 +516,8 @@ echo "========================================"
 
 
 python3 utilities/migrate_realm_openshift.py \
-  --input config-store/realm-export_verified_latest.json \
-  --output realm-config.json
+  --input config-store/realm-export-original.json \
+  --output realm-export-updated.json
 
 #python3 utilities/update_realm_endpoints.py \
 #--input "config-store/realm-export_verified_latest.json" \
@@ -645,7 +645,7 @@ esac
 
 echo "==================Keycloak User Creation======================"
 
-curl -sk -X POST "https://$KEYCLOAK_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @users.json | jq .
+curl -sk -X POST "https://$KEYCLOAK_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @config-store/users.json | jq .
 
 
 
@@ -662,6 +662,13 @@ curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
   }'
 
 echo "=================Script Ended================"
+
+
+
+
+
+
+
 #echo "===============Sample Application Deployment Started ============="
 #helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
 #  -n $NAMESPACE
