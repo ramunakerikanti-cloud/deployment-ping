@@ -29,9 +29,9 @@ Review the following documents before starting the deployment.
 
 | Document | Purpose |
 |---|---|
-| [DEFAULT_CREDENTIALS.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/DEFAULT_CREDENTIALS.md) | Default application, administrator and test-user credentials. |
-| [PREREQUISITE_GUIDE.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/PREREQUISITE_GUIDE.md) | Detailed workstation, infrastructure, access and deployment prerequisites. |
-| [README-PING-DEPLOY.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/README-PING-DEPLOY.md) | Detailed Ping Identity deployment process and configuration instructions. |
+| [DEFAULT_CREDENTIALS.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/documentation/DEFAULT_CREDENTIALS.md) | Default application, administrator and test-user credentials. |
+| [PREREQUISITE_GUIDE.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/documentation/PREREQUISITE_GUIDE.md) | Detailed workstation, infrastructure, access and deployment prerequisites. |
+| [README-PING-DEPLOY.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/documentation/README-PING-DEPLOY.md) | Detailed Ping Identity deployment process and configuration instructions. |
 
 **Important:** Refer to `DEFAULT_CREDENTIALS.md` for the approved test credentials. Do not store passwords, client secrets, or OpenShift access tokens in this README or commit them to Git.
 
