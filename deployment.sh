@@ -452,7 +452,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-original.zip $PWD/pingfederate_archive.zip \
+  config-store/pingfederate-data-original.zip $PWD/pingfederate-data-updated.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
@@ -621,7 +621,7 @@ REALM_RESPONSE=$(curl -sk \
   "https://${KEYCLOAK_ROUTE}/admin/realms" \
   -H "Authorization: Bearer ${TOKEN}" \
   -H "Content-Type: application/json" \
-  --data-binary @realm-config.json)
+  --data-binary @realm-export-updated.json)
 
 REALM_HTTP_CODE=$(echo "$REALM_RESPONSE" | tail -n 1)
 REALM_BODY=$(echo "$REALM_RESPONSE" | sed '$d')
