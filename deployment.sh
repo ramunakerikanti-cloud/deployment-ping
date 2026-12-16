@@ -396,7 +396,6 @@ else
 fi
 
 
-#git clone https://github.com/ramunakerikanti-cloud/deployment-ping.git
 
 CONFIG_DIR="$HOME/deployment-ping"
 
@@ -482,32 +481,6 @@ python3 utilities/migrate_oauth_client.py --input config-store/customer-portal-p
 echo "=============Creation oAuth Client=================="
 PF_ADMIN_USER=Administrator PF_ADMIN_PASSWORD=2FederateM0re python3 utilities/oauth_client.py --create-from customer-portal-pf-create.json
 
-#echo "=============== PingFederate OAuth Client Creation ==============="
-#
-#
-#[[ -f customer-portal-pf-client.json ]] || { echo "ERROR: oauth-client.json not found"; exit 1; }
-#jq -e . customer-portal-pf-client.json >/dev/null || { echo "ERROR: Invalid JSON"; exit 1; }
-#
-#HTTP_STATUS=$(curl -sk -u "Administrator:2FederateM0re" \
-#  -H "X-XSRF-Header: PingFederate" \
-#  -H "Content-Type: application/json" \
-#  -H "Accept: application/json" \
-#  --data-binary @customer-portal-pf-client.json \
-#  -o /tmp/pf-response.json -w "%{http_code}" \
-#  --connect-timeout 10 --max-time 60 \
-#  "https://${PF_ADMIN_ROUTE%/}/pf-admin-api/v1/oauth/clients") || {
-#    echo "ERROR: PingFederate API request failed"
-#    exit 1
-#  }
-#
-#cat /tmp/pf-response.json | jq . 2>/dev/null || cat /tmp/pf-response.json
-#
-#[[ "$HTTP_STATUS" == "200" || "$HTTP_STATUS" == "201" ]] || {
-#    echo "ERROR: OAuth client creation failed (HTTP $HTTP_STATUS)"
-#    exit 1
-#}
-#
-#echo "OAuth client created successfully."
 
 
 echo "========================================" 
@@ -519,32 +492,7 @@ python3 utilities/migrate_realm_openshift.py \
   --input config-store/realm-export-original.json \
   --output realm-export-updated.json --keycloak-route https://$KEYCLOAK_ROUTE
 
-#python3 utilities/update_realm_endpoints.py \
-#--input "config-store/realm-export_verified_latest.json" \
-#--output "$PWD/realm-export-target.json" \
-#--keycloak-url "https://$KEYCLOAK_ROUTE" \
-#--pf-engine-url "https://$PF_ENGINE_ROUTE"
 
-
-#echo "Token Fetching ============"
-#TOKEN=$(curl -sk -X POST \
-#  "https://$KEYCLOAK_ROUTE/realms/master/protocol/openid-connect/token" \
-#  -H "Content-Type: application/x-www-form-urlencoded" \
-#  -d "client_id=admin-cli" \
-#  -d "username=admin" \
-#  -d "password=admin" \
-#  -d "grant_type=password" | jq -r '.access_token')
-#
-#
-#echo "$TOKEN"
-#echo "=====Keycloack Realm Creation====="
-#curl -sk -X POST \                                                                  
-#  "https://$KEYCLOAK_ROUTE/admin/realms" \
-#  -H "Authorization: Bearer $TOKEN" \
-#  -H "Content-Type: application/json" \
-#  -d @realm-export-updated.json \                                            
-#  -w "\nHTTP Status: %{http_code}\n"
-#
 
 echo "=============== Keycloak Theme update ==============="
 
@@ -648,6 +596,7 @@ echo "==================Keycloak User Creation======================"
 curl -sk -X POST "https://$KEYCLOAK_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" --data-binary @config-store/users.json | jq .
 
 
+echo "Keycloak users are created successfully"
 
 echo "====================Change keycloak Admin theme=============="
 curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
@@ -660,33 +609,6 @@ curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
     "accountTheme": "custom-theme",
     "emailTheme": "keycloak"
   }'
-
-#echo "=================Script Ended================"
-
-
-
-
-
-
-
-#echo "===============Sample Application Deployment Started ============="
-#helm upgrade --install customer-portal ./customer-access-portal-pingfederate-helm \
-#  -n $NAMESPACE
-
-
-#oc set env deployment/customer-portal-api \
-#  -n "$NAMESPACE" \
-#  NODE_TLS_REJECT_UNAUTHORIZED=0
-
-#oc rollout restart deployment/customer-portal-api \
-#  -n "$NAMESPACE"
-
-#oc rollout status deployment/customer-portal-api \
-#  -n "$NAMESPACE" \
-#  --timeout=180s
-
-
-#echo "=======================Sample Application Deployment Completed ====="
 
 
 
@@ -717,6 +639,8 @@ for attempt in {1..2}; do
         exit 1
     fi
 done
+
+echo "===========External Keycloak Redirect URI update=========="
 
 python3 utilities/migrate_realm_openshift.py \
   --input config-store/realm-kc-external.json \
@@ -794,3 +718,10 @@ curl -sk -X POST "https://$KC_EXT_ROUTE/admin/realms/pingidentity-ciam/partialIm
 
 
 echo "====================Script Ended here========================"
+
+DOC_URL="https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/README.md#8-post-deployment-configuration"
+
+printf '\nFor further configuration, refer to: '
+printf '\033]8;;%s\033\\%s\033]8;;\033\\\n' \
+    "$DOC_URL" \
+    "Post-Deployment Configuration Guide"
