@@ -793,3 +793,6 @@ echo "==================Keycloak User Creation======================"
 
 curl -sk -X POST "https://$KC_EXT_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $KC_TOKEN" -H "Content-Type: application/json" --data-binary @config-store/users-ext.json | jq .
 
+
+
+echo "====================Script Ended here========================"
