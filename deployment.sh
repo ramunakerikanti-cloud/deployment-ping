@@ -452,7 +452,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-12-16-2026.zip $PWD/pingfederate-data-updated.zip \
+  config-store/pingfederate-data-original.zip $PWD/pingfederate-data-updated.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
