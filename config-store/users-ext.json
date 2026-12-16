@@ -1,0 +1,65 @@
+{
+  "ifResourceExists": "SKIP",
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "firstName": "Alice",
+      "lastName": "Customer",
+      "email": "alice@external.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["CUSTOMER"]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "firstName": "Bob",
+      "lastName": "Support",
+      "email": "bob@external.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["SUPPORT_AGENT"]
+    },
+    {
+      "username": "charlie",
+      "enabled": true,
+      "firstName": "charlie",
+      "lastName": "manager",
+      "email": "charlie@external.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["BUSINESS_MANAGER"]
+    },
+    {
+      "username": "mark",
+      "enabled": true,
+      "firstName": "mark",
+      "lastName": "Admin",
+      "email": "mark@external.com",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "World@123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["APPLICATION_ADMIN"]
+    }
+  ]
+}

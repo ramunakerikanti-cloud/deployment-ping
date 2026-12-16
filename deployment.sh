@@ -452,7 +452,7 @@ echo "========================================"
 
 
 python3 utilities/pingfederate_migrate.py \
-  config-store/pingfederate-data-original.zip $PWD/pingfederate-data-updated.zip \
+  config-store/pingfederate-data-12-16-2026.zip $PWD/pingfederate-data-updated.zip \
   --namespace $NAMESPACE \
   --engine-host $PF_ENGINE_ROUTE \
   --admin-host $PF_ADMIN_ROUTE \
@@ -661,7 +661,7 @@ curl -X PUT "https://$KEYCLOAK_ROUTE/admin/realms/master" \
     "emailTheme": "keycloak"
   }'
 
-echo "=================Script Ended================"
+#echo "=================Script Ended================"
 
 
 
@@ -687,4 +687,109 @@ echo "=================Script Ended================"
 
 
 #echo "=======================Sample Application Deployment Completed ====="
+
+
+
+echo "===============External Keycloak Deployment==================="
+oc process -f https://raw.githubusercontent.com/keycloak/keycloak-quickstarts/refs/heads/main/openshift/keycloak.yaml -p APPLICATION_NAME=kc-ext -p KC_BOOTSTRAP_ADMIN_USERNAME=admin -p KC_BOOTSTRAP_ADMIN_PASSWORD=admin -p NAMESPACE=ramunakerikanti-clou-dev | oc apply -f -
+
+oc rollout status dc/kc-ext -n "$NAMESPACE"
+
+KC_EXT_ROUTE=$(oc get routes -n "$NAMESPACE" \
+  -o jsonpath="{range .items[?(@.spec.to.name=='kc-ext')]}{.spec.host}{'\n'}{end}")
+
+echo "=============== External Keycloak Health Check ==============="
+
+KC_EXT_HEALTH_URL="https://${KC_EXT_ROUTE}/realms/master/.well-known/openid-configuration"
+
+for attempt in {1..2}; do
+    if curl -sk --connect-timeout 10 --max-time 20 \
+        -f "$KC_EXT__HEALTH_URL" >/dev/null; then
+        echo "Keycloak is healthy."
+        break
+    fi
+
+    if [[ "$attempt" -eq 1 ]]; then
+        echo "Keycloak not ready. Waiting 120 seconds..."
+        sleep 120
+    else
+        echo "ERROR: Keycloak health check failed."
+        exit 1
+    fi
+done
+
+python3 utilities/migrate_realm_openshift.py \
+  --input config-store/realm-kc-external.json \
+  --output realm-kc-export-updated.json
+
+
+echo "=============== Requesting External Keycloak Token ==============="
+
+KC_TOKEN_RESPONSE=$(curl -sk \
+  --connect-timeout 10 --max-time 60 \
+  -w "\n%{http_code}" \
+  -X POST \
+  "https://${KC_EXT_ROUTE}/realms/master/protocol/openid-connect/token" \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  --data-urlencode "client_id=admin-cli" \
+  --data-urlencode "username=admin" \
+  --data-urlencode "password=admin" \
+  --data-urlencode "grant_type=password") || {
+      echo "ERROR: Keycloak token request failed."
+      exit 1
+  }
+
+HTTP_STATUS=$(echo "$KC_TOKEN_RESPONSE" | tail -n 1)
+TOKEN_BODY=$(echo "$KC_TOKEN_RESPONSE" | sed '$d')
+
+if [[ "$HTTP_STATUS" != "200" ]]; then
+    echo "ERROR: Token request failed. HTTP $HTTP_STATUS"
+    echo "$TOKEN_BODY"
+    exit 1
+fi
+
+KC_TOKEN=$(echo "$TOKEN_BODY" | jq -r '.access_token // empty')
+
+[[ -n "$KC_TOKEN" ]] || {
+    echo "ERROR: Access token is empty."
+    echo "$TOKEN_BODY"
+    exit 1
+}
+
+echo "Keycloak access token obtained successfully."
+
+
+echo "===== Keycloak Realm Creation ====="
+
+KC_REALM_RESPONSE=$(curl -sk \
+  -w "\n%{http_code}" \
+  -X POST \
+  "https://${KC_EXT_ROUTE}/admin/realms" \
+  -H "Authorization: Bearer ${KC_TOKEN}" \
+  -H "Content-Type: application/json" \
+  --data-binary @realm-kc-export-updated.json)
+
+REALM_HTTP_CODE=$(echo "$KC_REALM_RESPONSE" | tail -n 1)
+REALM_BODY=$(echo "$KC_REALM_RESPONSE" | sed '$d')
+
+echo "Realm API HTTP status: $REALM_HTTP_CODE"
+echo "Realm API response: $REALM_BODY"
+
+case "$REALM_HTTP_CODE" in
+    201)
+        echo "Realm created successfully."
+        ;;
+    409)
+        echo "WARNING: Realm already exists."
+        ;;
+    *)
+        echo "ERROR: Realm creation failed."
+        exit 1
+        ;;
+esac
+
+
+echo "==================Keycloak User Creation======================"
+
+curl -sk -X POST "https://$KC_EXT_ROUTE/admin/realms/pingidentity-ciam/partialImport" -H "Authorization: Bearer $KC_TOKEN" -H "Content-Type: application/json" --data-binary @config-store/users-ext.json | jq .
 
