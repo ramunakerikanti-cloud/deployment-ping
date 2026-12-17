@@ -1,0 +1,505 @@
+ramunakerikanti@Ramus-MacBook-Pro deployment-ping % NAMESPACE=ramunakerikanti-clou-dev RELEASE=ping-ciam ./deployment.sh
+======================================
+ Ping Identity OpenShift Deployment
+======================================
+OpenShift user: ramunakerikanti-clou
+Namespace: ramunakerikanti-clou-dev
+Release: ping-ciam
+Project ramunakerikanti-clou-dev already exists.
+Already on project "ramunakerikanti-clou-dev" on server "https://api.rm3.7wse.p1.openshiftapps.com:6443".
+Already up to date.
+secret/devops-secret unchanged
+"pingidentity" has been added to your repositories
+Hang tight while we grab the latest from your chart repositories...
+...Successfully got an update from the "pingidentity" chart repository
+Update Complete. ⎈Happy Helming!⎈
+Deploying Ping Identity products...
+Release "ping-ciam" does not exist. Installing it now.
+NAME: ping-ciam
+LAST DEPLOYED: Thu Dec 17 10:55:49 2026
+NAMESPACE: ramunakerikanti-clou-dev
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+NOTES:
+#-------------------------------------------------------------------------------------
+# Ping DevOps
+#
+# Description: Ping Identity helm charts - December 9, 2026
+#-------------------------------------------------------------------------------------
+#
+# A shared secret (DECISION_POINT_SHARED_SECRET) is stored in the Secret
+# below. It is used by PingAuthorize and
+# PingAuthorize PAP.
+#
+#          Retrieve the shared secret:
+#          kubectl get secret ping-ciam-decision-point-shared-secret -o jsonpath='{.data.DECISION_POINT_SHARED_SECRET}' | base64 -d
+#-------------------------------------------------------------------------------------
+#
+#           Product          tag   typ  #  cpu R/L   mem R/L  Ing
+#    --------------------- ------- --- -- --------- --------- ---
+#    global                2611              0/0       0/0       
+#
+#    pingaccess-admin                                            
+#    pingaccess-engine                                           
+#    pingauthorize                                               
+#    pingauthorizepap                                            
+#    pingcentral                                                 
+#    pingdataconsole                                             
+#    pingdatasync                                                
+#    pingdelegator                                               
+#  √ pingdirectory         2611    sts  1  50m/2     2Gi/8Gi     
+#    pingdirectoryproxy                                          
+#  √ pingfederate-admin    2610    dep  1    0/2     1Gi/4Gi     
+#  √ pingfederate-engine   2610    dep  1    0/2     1Gi/4Gi     
+#
+#    ldap-sdk-tools                                              
+#    pd-replication-timing                                       
+#    pingtoolkit                                                 
+#
+#-------------------------------------------------------------------------------------
+# To see values info, simply set one of the following on your helm install/upgrade
+#
+#    --set help.values=all         # Provides all (i.e. .Values, .Release, .Chart, ...) yaml
+#    --set help.values=global      # Provides global values
+#    --set help.values={ image }   # Provides image values merged with global
+#-------------------------------------------------------------------------------------
+Waiting for application pods...
+pod/ping-ciam-pingdirectory-0 condition met
+pod/ping-ciam-pingfederate-admin-7f79dccfc7-rwlk7 condition met
+pod/ping-ciam-pingfederate-engine-68d6c887f8-sv5wv condition met
+Creating passthrough route: ping-ciam-pf-admin
+route.route.openshift.io/ping-ciam-pf-admin created
+Creating passthrough route: ping-ciam-pf-engine
+route.route.openshift.io/ping-ciam-pf-engine created
+
+======================================
+ DEPLOYMENT STATUS
+======================================
+NAME                                             READY   STATUS    RESTARTS   AGE
+ping-ciam-pingdirectory-0                        1/1     Running   0          4m4s
+ping-ciam-pingfederate-admin-7f79dccfc7-rwlk7    1/1     Running   0          4m4s
+ping-ciam-pingfederate-engine-68d6c887f8-sv5wv   1/1     Running   0          4m4s
+
+======================================
+ OPENSHIFT ROUTES
+======================================
+NAME                  HOST/PORT                                                                         PATH   SERVICES                        PORT    TERMINATION   WILDCARD
+ping-ciam-pf-admin    ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com           ping-ciam-pingfederate-admin    https   passthrough   None
+ping-ciam-pf-engine   ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com          ping-ciam-pingfederate-engine   https   passthrough   None
+
+======================================
+ SERVICES
+======================================
+NAME                              TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)                   AGE
+ping-ciam-pingdirectory           ClusterIP   172.30.195.244   <none>        443/TCP,389/TCP,636/TCP   4m8s
+ping-ciam-pingdirectory-cluster   ClusterIP   None             <none>        1636/TCP                  4m8s
+ping-ciam-pingfederate-admin      ClusterIP   172.30.66.150    <none>        9999/TCP                  4m8s
+ping-ciam-pingfederate-cluster    ClusterIP   None             <none>        7600/TCP,7700/TCP         4m8s
+ping-ciam-pingfederate-engine     ClusterIP   172.30.242.32    <none>        9031/TCP                  4m8s
+
+Deployment script completed.
+Updating PingFederate Engine URLs...
+==================================================
+PingFederate Admin
+==================================================
+deployment.apps/ping-ciam-pingfederate-admin updated
+PingFederate admin environment variables updated.
+Waiting for deployment "ping-ciam-pingfederate-admin" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "ping-ciam-pingfederate-admin" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "ping-ciam-pingfederate-admin" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "ping-ciam-pingfederate-admin" rollout to finish: 0 of 1 updated replicas are available...
+deployment "ping-ciam-pingfederate-admin" successfully rolled out
+Verifying PingFederate Engine environment...
+PF_RUN_PF_ADMIN_BASEURL=https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PF_RUN_PF_ADMIN_HOSTNAME=ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PF_RUN_PF_ENGINE_BASEURL=https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PF_RUN_PF_ENGINE_HOSTNAME=ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+==================================================
+PingFedeerate Engine
+==================================================
+deployment.apps/ping-ciam-pingfederate-engine updated
+PingFederate Engine environment variables updated.
+Waiting for deployment "ping-ciam-pingfederate-engine" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "ping-ciam-pingfederate-engine" rollout to finish: 1 old replicas are pending termination...
+deployment "ping-ciam-pingfederate-engine" successfully rolled out
+Verifying PingFederate Engine environment...
+PF_RUN_PF_ADMIN_BASEURL=https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PF_RUN_PF_ADMIN_HOSTNAME=ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PF_RUN_PF_ENGINE_BASEURL=https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PF_RUN_PF_ENGINE_HOSTNAME=ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+===================================================
+KeyCloak Deployment
+===================================================
+service/keycloak created
+route.route.openshift.io/keycloak created
+Warning: apps.openshift.io/v1 DeploymentConfig is deprecated in v4.14+, unavailable no sooner than v6.0+
+deploymentconfig.apps.openshift.io/keycloak created
+Repository already exists. Pulling latest changes...
+Already up to date.
+/Users/ramunakerikanti/deployment-ping
+keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+===============Sample Application Deployment Started =============
+ConfigMap not found. Skipping deletion.
+Release "customer-portal" does not exist. Installing it now.
+NAME: customer-portal
+LAST DEPLOYED: Thu Dec 17 11:02:21 2026
+NAMESPACE: ramunakerikanti-clou-dev
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+deployment.apps/customer-portal-api updated
+deployment.apps/customer-portal-api restarted
+Waiting for deployment "customer-portal-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "customer-portal-api" rollout to finish: 1 old replicas are pending termination...
+deployment "customer-portal-api" successfully rolled out
+=======================Sample Application Deployment Completed =====
+========================================
+ Generate PingFederate Config
+========================================
+/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/zipfile.py:1505: UserWarning: Duplicate name: 'openshift-migration-report.json'
+  return self._open_to_write(zinfo, force_zip64=force_zip64)
+Migrated ZIP: /Users/ramunakerikanti/deployment-ping/pingfederate-data-updated.zip
+Report: /Users/ramunakerikanti/deployment-ping/pingfederate-data-updated.report.json
+Namespace: ramunakerikanti-clou-dev
+PF Engine: https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PF Admin:  https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+Keycloak:  https://keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+LDAP:      ping-ciam-pingdirectory.ramunakerikanti-clou-dev.svc.cluster.local:389
+Entries that will change: 7
+  - bearer-access-token-management-plugins/keycloakTokenManager.xml
+  - connections/0/b894d1b145b4413075fcff583baeb1be.xml
+  - connections/0/e970327b2eaad46c9ea13ab0262e0271.xml
+  - sourceid-saml2-local-metadata.xml
+  - pingfederate-ldap-ds.xml
+  - oauth-authz-server-settings.xml
+  - openshift-migration-report.json
+========================================
+ PingFederate Setup with Backup Config
+========================================
+{"resultId":"success","message":"Operation succeeded."}============Migrate OAuth Endpoints===================
+
+====================================================================
+PingFederate OAuth Client Local JSON Migration
+====================================================================
+Namespace : ramunakerikanti-clou-dev
+Client ID : customer-portal-pf
+Input     : config-store/customer-portal-pf-client.json
+Output    : customer-portal-pf-create.json
+
+====================================================================
+[1/5] Reading local OAuth client JSON
+====================================================================
+Source JSON loaded successfully.
+Client ID: customer-portal-pf
+
+====================================================================
+[2/5] Discovering current OpenShift routes
+====================================================================
+PF Admin Host     : ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+Customer Portal   : customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+====================================================================
+[3/5] Replacing old environment URLs
+====================================================================
+  ciam-auth-pf-admin-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com -> ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+  customer-portal-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com -> customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+====================================================================
+[4/5] Applying target OAuth redirect URIs
+====================================================================
+redirectUris:
+  https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/*
+
+postLogoutRedirectUris:
+  https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/
+
+====================================================================
+[5/5] Generating OAuth client creation JSON
+====================================================================
+{
+  "clientId": "customer-portal-pf",
+  "name": "Customer Access Portal",
+  "enabled": true,
+  "grantTypes": [
+    "AUTHORIZATION_CODE"
+  ],
+  "redirectUris": [
+    "https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/*"
+  ],
+  "restrictedScopes": [],
+  "defaultAccessTokenManagerRef": {
+    "id": "keycloakTokenManager",
+    "location": "https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/accessTokenManagers/keycloakTokenManager"
+  },
+  "clientAuthentication": {
+    "secondarySecrets": [],
+    "clientSecret": {
+      "enabled": false
+    },
+    "certificate": {
+      "enabled": false
+    },
+    "privateKeyJwt": {
+      "enabled": false
+    },
+    "clientSecretJwt": {
+      "enabled": false
+    },
+    "none": {
+      "enabled": true
+    }
+  },
+  "oidcPolicy": {
+    "policyGroup": {
+      "id": "KeycloakOIDC",
+      "location": "https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/openIdConnect/policies/KeycloakOIDC"
+    },
+    "logoutMode": "NONE",
+    "postLogoutRedirectUris": [
+      "https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/"
+    ]
+  }
+}
+
+====================================================================
+SUCCESS: Environment JSON Generated
+====================================================================
+Source file : /Users/ramunakerikanti/deployment-ping/config-store/customer-portal-pf-client.json
+Output file : /Users/ramunakerikanti/deployment-ping/customer-portal-pf-create.json
+
+No PingFederate API calls were made.
+No existing PingFederate client was modified.
+The generated JSON is ready for review and creation.
+=============Creation oAuth Client==================
+Namespace : ramunakerikanti-clou-dev
+PF Admin  : https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+Client ID : customer-portal-pf
+
+Checking OAuth client existence...
+OAuth client does not exist.
+Creating OAuth client from supplied template...
+OAuth client creation accepted. HTTP 201
+OAuth client creation verified.
+
+SUCCESS: OAuth client exported
+File: customer-portal-pf-export.json
+
+Exported client summary:
+{
+  "clientId": "customer-portal-pf",
+  "name": "Customer Access Portal",
+  "enabled": true,
+  "grantTypes": [
+    "AUTHORIZATION_CODE"
+  ],
+  "redirectUris": [
+    "https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/*"
+  ],
+  "restrictedScopes": [],
+  "defaultAccessTokenManagerRef": {
+    "id": "keycloakTokenManager",
+    "location": "https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/pf-admin-api/v1/oauth/accessTokenManagers/keycloakTokenManager"
+  }
+}
+========================================
+ KeyCloak Setup with Backup Config
+========================================
+
+SOURCE / TARGET ENVIRONMENT
+================================================================
+Source namespace       : letter4john13-dev
+Source PF Helm release : rabbit-ciam
+Source domain(s)       : apps.rm2.thpm.p1.openshiftapps.com, apps.rm3.7wse.p1.openshiftapps.com
+Target namespace       : ramunakerikanti-clou-dev
+Target API server      : https://api.rm3.7wse.p1.openshiftapps.com:6443
+Target domain(s)       : apps.rm3.7wse.p1.openshiftapps.com
+Realm                  : pingidentity-ciam
+Keycloak route input   : https://keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+DESTINATION ROUTES
+================================================================
+Keycloak                : https://keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PingFederate Engine     : https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PingFederate Admin      : https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+Customer Portal         : https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+SOURCE TO TARGET MAPPING
+================================================================
+OLD: https://customer-portal-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com
+NEW: https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+OLD: https://customer-portal-nakerikantiramu45-dev.apps.rm3.7wse.p1.openshiftapps.com
+NEW: https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+OLD: https://keycloak-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com
+NEW: https://keycloak-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+OLD: https://rabbit-ciam-pf-engine-letter4john13-dev.apps.rm2.thpm.p1.openshiftapps.com
+NEW: https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+Source-origin validation: PASSED
+
+UPDATED IDENTITY-BROKER CALLBACK
+================================================================
+https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/sp/eyJpc3MiOiJodHRwczpcL1wva2V5Y2xvYWstcmFtdW5ha2VyaWthbnRpLWNsb3UtZGV2LmFwcHMucm0zLjd3c2UucDEub3BlbnNoaWZ0YXBwcy5jb21cL3JlYWxtc1wvcGluZ2lkZW50aXR5LWNpYW0ifQ/cb.openid
+
+SUCCESS
+================================================================
+Output file              : realm-export-updated.json
+Target namespace         : ramunakerikanti-clou-dev
+Target PF Engine         : https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+Callback issuer          : VALID
+Old source origins       : NONE
+=============== Keycloak Theme update ===============
+Warning: apps.openshift.io/v1 DeploymentConfig is deprecated in v4.14+, unavailable no sooner than v6.0+
+deploymentconfig.apps.openshift.io/keycloak image updated
+Warning: apps.openshift.io/v1 DeploymentConfig is deprecated in v4.14+, unavailable no sooner than v6.0+
+Waiting for rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for rollout to finish: 0 of 1 updated replicas are available...
+Waiting for latest deployment config spec to be observed by the controller loop...
+replication controller "keycloak-2" successfully rolled out
+=============== Keycloak Health Check ===============
+Keycloak is healthy.
+=============== Requesting Keycloak Token ===============
+Keycloak access token obtained successfully.
+===== Keycloak Realm Creation =====
+Realm API HTTP status: 201
+Realm API response: 
+Realm created successfully.
+==================Keycloak User Creation======================
+{
+  "overwritten": 0,
+  "added": 4,
+  "skipped": 0,
+  "results": [
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "bob",
+      "id": "7f1104d9-1959-4246-94b0-c465d87294cb"
+    },
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "alice",
+      "id": "46462c3e-6362-4d0e-931d-bead50e03f3d"
+    },
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "charlie",
+      "id": "6e436962-2eab-44f2-b2ce-98527dfc9d64"
+    },
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "mark",
+      "id": "4ec513aa-0059-46ce-ab64-1ecad25d661f"
+    }
+  ]
+}
+Keycloak users are created successfully
+====================Change keycloak Admin theme==============
+===============External Keycloak Deployment===================
+service/kc-ext created
+route.route.openshift.io/kc-ext created
+Warning: apps.openshift.io/v1 DeploymentConfig is deprecated in v4.14+, unavailable no sooner than v6.0+
+deploymentconfig.apps.openshift.io/kc-ext created
+Warning: apps.openshift.io/v1 DeploymentConfig is deprecated in v4.14+, unavailable no sooner than v6.0+
+Waiting for rollout to finish: 0 of 1 updated replicas are available...
+Waiting for latest deployment config spec to be observed by the controller loop...
+replication controller "kc-ext-1" successfully rolled out
+=============== External Keycloak Health Check ===============
+Keycloak is healthy.
+===========External Keycloak Redirect URI update==========
+
+SOURCE / TARGET ENVIRONMENT
+================================================================
+Source namespace       : ramunakerikanti-clou-dev
+Source PF Helm release : eciam
+Source domain(s)       : apps.rm3.7wse.p1.openshiftapps.com
+Target namespace       : ramunakerikanti-clou-dev
+Target API server      : https://api.rm3.7wse.p1.openshiftapps.com:6443
+Target domain(s)       : apps.rm3.7wse.p1.openshiftapps.com
+Realm                  : pingidentity-ciam
+Keycloak route input   : https://kc-ext-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+DESTINATION ROUTES
+================================================================
+Keycloak                : https://kc-ext-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PingFederate Engine     : https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+PingFederate Admin      : https://ping-ciam-pf-admin-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+Customer Portal         : https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+SOURCE TO TARGET MAPPING
+================================================================
+OLD: https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+NEW: https://customer-portal-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+OLD: https://eciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+NEW: https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+OLD: https://kc-ext-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+NEW: https://kc-ext-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+
+Source-origin validation: PASSED
+
+UPDATED IDENTITY-BROKER CALLBACK
+================================================================
+https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com/sp/eyJpc3MiOiJodHRwczpcL1wva2MtZXh0LXJhbXVuYWtlcmlrYW50aS1jbG91LWRldi5hcHBzLnJtMy43d3NlLnAxLm9wZW5zaGlmdGFwcHMuY29tXC9yZWFsbXNcL3BpbmdpZGVudGl0eS1jaWFtIn0/cb.openid
+
+SUCCESS
+================================================================
+Output file              : realm-kc-export-updated.json
+Target namespace         : ramunakerikanti-clou-dev
+Target PF Engine         : https://ping-ciam-pf-engine-ramunakerikanti-clou-dev.apps.rm3.7wse.p1.openshiftapps.com
+Callback issuer          : VALID
+Old source origins       : NONE
+=============== Requesting External Keycloak Token ===============
+Keycloak access token obtained successfully.
+===== External Keycloak Realm Creation =====
+Realm API HTTP status: 201
+Realm API response: 
+Realm created successfully.
+==================Keycloak User Creation======================
+{
+  "overwritten": 0,
+  "added": 4,
+  "skipped": 0,
+  "results": [
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "alice",
+      "id": "e60a0010-906f-40cd-99da-cbd006ee6609"
+    },
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "mark",
+      "id": "f02f7b05-8637-4291-a1e8-b114bf561661"
+    },
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "bob",
+      "id": "6ed17538-b642-449c-a48f-8ff4fb564520"
+    },
+    {
+      "action": "ADDED",
+      "resourceType": "USER",
+      "resourceName": "charlie",
+      "id": "4f34202d-c211-4fb5-9050-7c13e5b19a64"
+    }
+  ]
+}
+====================Script Ended here========================
+
+For further configuration, refer to: Post-Deployment Configuration Guide
+
