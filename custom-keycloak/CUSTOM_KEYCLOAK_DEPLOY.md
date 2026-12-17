@@ -71,7 +71,7 @@ Example structure:
 ```text
 custom-keycloak/
 ├── Dockerfile
-└── customer-brand.jar
+└── custom-theme
 ```
 
 ### 3.2 Build and push the Docker image
