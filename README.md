@@ -516,7 +516,7 @@ For the test environment, validate the configured `example.com` test-user login 
 
 Use the default test-user credentials documented in:
 
-[DEFAULT_CREDENTIALS.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/DEFAULT_CREDENTIALS.md)
+[DEFAULT_CREDENTIALS.md](https://github.com/ramunakerikanti-cloud/deployment-ping/blob/main/documentation/DEFAULT_CREDENTIALS.md)
 
 Verify that:
 
